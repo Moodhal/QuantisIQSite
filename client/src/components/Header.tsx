@@ -18,7 +18,7 @@ export function Header({ scrolled }: HeaderProps) {
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? "bg-background/80 backdrop-blur-lg border-b border-border shadow-sm"
+          ? "bg-background/90 backdrop-blur-lg border-b border-border shadow-sm"
           : "bg-transparent"
       }`}
       data-testid="header-main"
@@ -29,7 +29,7 @@ export function Header({ scrolled }: HeaderProps) {
             <img
               src={logoPath}
               alt="QuantisIQ"
-              className="h-12 w-auto"
+              className="h-12 w-auto transition-opacity duration-300"
               data-testid="img-logo"
             />
           </a>
@@ -39,11 +39,17 @@ export function Header({ scrolled }: HeaderProps) {
               <a
                 key={item.href}
                 href={item.href}
-                className="relative text-sm font-medium text-foreground hover:text-primary transition-colors group"
+                className={`relative text-[13px] font-semibold tracking-wide transition-all duration-300 group ${
+                  scrolled 
+                    ? "text-foreground hover:text-primary" 
+                    : "text-white hover:text-white/80"
+                }`}
                 data-testid={`link-nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
               >
                 {item.label}
-                <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-primary to-secondary transition-all duration-300 group-hover:w-full" />
+                <span className={`absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-primary to-secondary transition-all duration-300 group-hover:w-full ${
+                  !scrolled ? "opacity-80" : "opacity-100"
+                }`} />
               </a>
             ))}
           </nav>
@@ -51,7 +57,9 @@ export function Header({ scrolled }: HeaderProps) {
           <Button
             asChild
             variant="default"
-            className="hidden md:inline-flex"
+            className={`hidden md:inline-flex bg-gradient-to-r from-primary to-secondary text-white border border-transparent transition-all duration-300 ${
+              scrolled ? "hover:border-primary/30" : ""
+            }`}
           >
             <a href="#contact" data-testid="button-book-consultation">Book Consultation</a>
           </Button>
@@ -59,7 +67,9 @@ export function Header({ scrolled }: HeaderProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className={`md:hidden transition-colors duration-300 ${
+              scrolled ? "text-foreground" : "text-white"
+            }`}
             data-testid="button-mobile-menu"
           >
             <svg
