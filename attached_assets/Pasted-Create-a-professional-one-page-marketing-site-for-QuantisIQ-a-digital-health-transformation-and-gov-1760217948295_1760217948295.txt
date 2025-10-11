@@ -1,0 +1,108 @@
+Create a professional one-page marketing site for QuantisIQ, a digital health transformation and governance consultancy.
+The site must look premium, minimal, and Apple-like — calm gradients, balanced spacing, centred content, and small, elegant logo usage.
+
+Brand and Design Rules
+
+Use the uploaded QuantisIQ logo.
+
+The logo must only appear once in the header (small, top-left) and once again (small, centred) in the footer.
+
+Do not repeat large logos anywhere else.
+
+Apply the brand palette:
+Indigo #3E4DE5, Cyan #00C6C6, Off-white #F9FAFB, Charcoal #222222.
+
+Typography: Inter or SF Pro Display.
+
+Rounded corners (12 px), subtle shadows, and smooth fade-in animations.
+
+Use Lucide or Heroicons in the brand colours (no emojis).
+
+All sections centred within a maximum width of 1100 px, with consistent padding and alignment.
+
+Hero, About, Services, Case Studies, Insights, Governance Flow, and Contact must each be visually distinct with even vertical spacing.
+
+Content Layout
+
+1. Header
+Small QuantisIQ logo (left) + navigation links (right): About, Services, Case Studies, Insights, Contact.
+Sticky on scroll with gradient underline hover effect.
+
+2. Hero Section
+
+Gradient background (indigo→cyan).
+
+Headline: “Smarter, safer digital transformation for healthcare.”
+
+Subtext: “QuantisIQ helps healthcare organisations implement digital tools safely — combining governance, innovation, and patient-centred design.”
+
+Two buttons: Learn More and Book Consultation (gradient buttons).
+
+Add a soft animated light-beam motif behind text — subtle and looping.
+
+3. About Section
+Two-column layout: text left, image right (abstract prism or system graphic).
+Headline: “Who We Are”
+Text: “QuantisIQ is led by clinicians and digital health experts who unite governance with agile change. We help practices and systems deliver safe, inclusive innovation.”
+Three animated icons for Safety, Transformation, Inclusion.
+
+4. Services Section (Interactive Cards)
+Grid of 6 cards with icon, title, and short text.
+
+Governance & Clinical Safety
+
+Digital Transformation Design
+
+Clinical Governance Audits
+
+DTAC & DPIA Support
+
+AI Safety Sign-Off
+
+Patient Co-Production & Digital Inclusion
+Each card expands on hover with gradient background and drop shadow.
+
+5. Case Studies / Impact
+Carousel or three cards with short NHS-style examples.
+Include placeholder images and “Read More” buttons.
+
+6. Insights / Thought Leadership
+Three article cards with headings, short blurbs, and gradient hover glow.
+Titles:
+
+“Why Governance is the Foundation of Digital Transformation.”
+
+“Co-Designing with Patients: Beyond Tickbox Inclusion.”
+
+“From Data to Decisions: The Role of Clinical Intelligence.”
+
+7. Governance Flow Visual
+Horizontal timeline with six nodes: Hazard Log → Safety Case → DPIA → DTAC → Deployment → Audit & Review.
+Each node glows on hover with a tooltip.
+
+8. Contact Section
+Centred contact form (name, email, message) + “Schedule a Consultation” button.
+Include an email link (mailto:info@quantisiq.com).
+
+9. Footer
+Gradient divider line, small centred logo, © QuantisIQ 2025, and social icons (LinkedIn, X).
+
+Interaction
+
+Smooth scroll between sections.
+
+Fade-up on scroll.
+
+Hover animations for icons and buttons.
+
+Responsive for mobile and tablet.
+
+Tech
+
+Let the agent choose the best stack automatically.
+Ensure clean, semantic structure and professional layout.
+
+Goal
+
+Produce a polished, production-ready landing page that instantly communicates QuantisIQ’s identity:
+safe, intelligent, inclusive digital transformation for healthcare.
