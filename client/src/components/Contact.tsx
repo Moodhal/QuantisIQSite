@@ -39,12 +39,12 @@ export function Contact() {
   const contactMutation = useMutation({
     mutationFn: async (data: InsertContact) => {
       const response = await apiRequest("POST", "/api/contact", data);
-      return response;
+      return response as { success: boolean; message: string; data: any };
     },
     onSuccess: (response) => {
       toast({
         title: "Message Sent Successfully!",
-        description: response.message || "Thank you for your message. We'll get back to you soon!",
+        description: response?.message || "Thank you for your message. We'll get back to you soon!",
         duration: 5000,
       });
       form.reset();
