@@ -48,9 +48,10 @@ A premium one-page marketing website for QuantisIQ, a digital health transformat
 - **Contact Form API**: `/api/contact` endpoint for consultation requests
   - POST: Submit contact form with validation
   - GET: Retrieve all contact submissions (admin)
-- **Storage**: In-memory storage for contact submissions
+- **Storage**: PostgreSQL database with Drizzle ORM for persistent data storage
 - **Validation**: Zod schemas for request validation with detailed error messages
 - **Error Handling**: Comprehensive error handling with user-friendly messages
+- **Database**: Neon PostgreSQL with WebSocket connection pooling
 
 ### Data Models
 ```typescript
