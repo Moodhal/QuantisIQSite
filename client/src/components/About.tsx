@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { useInView } from "react-intersection-observer";
 import { Shield, Sparkles, Users } from "lucide-react";
+import logoPath from "@assets/ChatGPT_Image_Oct_11__2025__12_33_13_AM-removebg-preview_1760221527746.png";
 
 export function About() {
   const { ref, inView } = useInView({
@@ -80,29 +81,13 @@ export function About() {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="relative"
           >
-            <div className="aspect-square relative rounded-lg overflow-hidden bg-gradient-to-br from-primary/10 to-secondary/10 flex items-center justify-center">
-              <svg
-                viewBox="0 0 200 200"
-                className="w-3/4 h-3/4"
+            <div className="aspect-square relative rounded-lg overflow-hidden bg-gradient-to-br from-primary/10 to-secondary/10 flex items-center justify-center p-12">
+              <img
+                src={logoPath}
+                alt="QuantisIQ Brand"
+                className="w-full h-auto"
                 data-testid="img-about-graphic"
-              >
-                <defs>
-                  <linearGradient id="prism-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="hsl(248, 84%, 58%)" />
-                    <stop offset="100%" stopColor="hsl(180, 100%, 39%)" />
-                  </linearGradient>
-                </defs>
-                <polygon
-                  points="100,20 180,180 20,180"
-                  fill="url(#prism-gradient)"
-                  opacity="0.8"
-                />
-                <polygon
-                  points="100,20 180,180 100,120"
-                  fill="url(#prism-gradient)"
-                  opacity="0.5"
-                />
-              </svg>
+              />
             </div>
           </motion.div>
         </div>

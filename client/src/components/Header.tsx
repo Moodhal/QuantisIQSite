@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import logoPath from "@assets/ChatGPT Image Oct 11, 2025, 12_33_13 AM_1760217955962.png";
+import logoPath from "@assets/ChatGPT_Image_Oct_11__2025__12_33_13_AM-removebg-preview_1760221527746.png";
 
 interface HeaderProps {
   scrolled: boolean;
