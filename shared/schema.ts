@@ -1,7 +1,11 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, boolean, json, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+// ============================================================================
+// MARKETING SITE TABLES (existing)
+// ============================================================================
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -36,3 +40,340 @@ export const insertContactSchema = createInsertSchema(contactSubmissions).omit({
 
 export type InsertContact = z.infer<typeof insertContactSchema>;
 export type ContactSubmission = typeof contactSubmissions.$inferSelect;
+
+// ============================================================================
+// PLATFORM ENUMS
+// ============================================================================
+
+export const orgTypeEnum = pgEnum("org_type", ["PCN", "Practice", "Trust"]);
+export const userRoleEnum = pgEnum("user_role", ["ORG_ADMIN", "CSO", "GOV_LEAD", "SERVICE_MANAGER", "VIEWER", "AUDITOR"]);
+export const connectorTypeEnum = pgEnum("connector_type", ["ODS", "GPAD", "NHS_APP", "GPPS", "FFT", "QOF"]);
+export const connectorStatusEnum = pgEnum("connector_status", ["CONNECTED", "MANUAL", "OFF"]);
+export const baselineMetricEnum = pgEnum("baseline_metric", ["LIST_SIZE", "GPPS_ACCESS", "FFT", "QOF_SCORE", "IMD_DECILE"]);
+export const recommendationEnum = pgEnum("recommendation", ["A", "B", "Undecided"]);
+export const vendorStatusEnum = pgEnum("vendor_status", ["Discovery", "Evidence Requested", "Reviewed", "Recommended", "Rejected", "Selected", "Contracted"]);
+export const programmeCategoryEnum = pgEnum("programme_category", ["Screening", "Immunisation", "LTC", "Access", "Population"]);
+export const channelEnum = pgEnum("channel", ["SMS", "NHS_APP", "EMAIL", "LETTER"]);
+export const templateStatusEnum = pgEnum("template_status", ["Draft", "Approved"]);
+export const campaignStatusEnum = pgEnum("campaign_status", ["Planned", "Running", "Paused", "Completed"]);
+export const findingSeverityEnum = pgEnum("finding_severity", ["Low", "Med", "High"]);
+export const findingStatusEnum = pgEnum("finding_status", ["Open", "In Progress", "Done"]);
+export const recommendationStatusEnum = pgEnum("recommendation_status", ["Proposed", "Accepted", "Rejected"]);
+export const hazardStatusEnum = pgEnum("hazard_status", ["New", "Assessed", "Mitigating", "Residual Accepted", "Closed"]);
+export const csrmStatusEnum = pgEnum("csrm_status", ["Draft", "In Review", "Approved", "Refresh Due"]);
+export const safetyCaseStatusEnum = pgEnum("safety_case_status", ["Draft", "Submitted", "Approved", "Reopened"]);
+export const dpiaStatusEnum = pgEnum("dpia_status", ["Draft", "In Review", "Approved", "Refresh Due"]);
+export const dtacStatusEnum = pgEnum("dtac_status", ["Red", "Amber", "Green"]);
+export const incidentSeverityEnum = pgEnum("incident_severity", ["Low", "Med", "High"]);
+export const incidentStatusEnum = pgEnum("incident_status", ["Open", "Closed"]);
+
+// ============================================================================
+// TENANCY & USERS
+// ============================================================================
+
+export const orgs = pgTable("orgs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  type: orgTypeEnum("type").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const sites = pgTable("sites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  odsCode: text("ods_code").notNull(),
+  name: text("name").notNull(),
+  postcode: text("postcode"),
+  icbCode: text("icb_code"),
+  pcnCode: text("pcn_code"),
+  listSize: integer("list_size"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const platformUsers = pgTable("platform_users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  password: text("password").notNull(),
+  role: userRoleEnum("role").notNull(),
+  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const memberships = pgTable("memberships", {
+  userId: varchar("user_id").notNull().references(() => platformUsers.id),
+  siteId: varchar("site_id").notNull().references(() => sites.id),
+});
+
+export const auditLogs = pgTable("audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  actorUserId: varchar("actor_user_id").references(() => platformUsers.id),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id").notNull(),
+  action: text("action").notNull(),
+  beforeJson: json("before_json"),
+  afterJson: json("after_json"),
+  at: timestamp("at").defaultNow().notNull(),
+});
+
+// ============================================================================
+// CONNECTORS & BASELINES
+// ============================================================================
+
+export const connectors = pgTable("connectors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").notNull().references(() => sites.id),
+  type: connectorTypeEnum("type").notNull(),
+  status: connectorStatusEnum("status").notNull(),
+  lastRefreshAt: timestamp("last_refresh_at"),
+  nextRefreshAt: timestamp("next_refresh_at"),
+});
+
+export const baselines = pgTable("baselines", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").notNull().references(() => sites.id),
+  metric: baselineMetricEnum("metric").notNull(),
+  period: text("period").notNull(),
+  value: integer("value").notNull(),
+});
+
+// ============================================================================
+// DEEP DIVE & DECISIONS
+// ============================================================================
+
+export const vendorEvaluations = pgTable("vendor_evaluations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").references(() => sites.id),
+  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  vendorName: text("vendor_name").notNull(),
+  productType: text("product_type").notNull(),
+  useCase: text("use_case").notNull(),
+  risksText: text("risks_text"),
+  evidenceScore: integer("evidence_score"),
+  securityScore: integer("security_score"),
+  accessibilityScore: integer("accessibility_score"),
+  integrationsText: text("integrations_text"),
+  priceText: text("price_text"),
+  contractStatus: text("contract_status"),
+  quantisiqScore: integer("quantisiq_score"),
+  initialImpressions: text("initial_impressions"),
+  recommendation: recommendationEnum("recommendation"),
+  status: vendorStatusEnum("status").notNull(),
+  coolOffUntil: timestamp("cool_off_until"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const vendorMeetings = pgTable("vendor_meetings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  evaluationId: varchar("evaluation_id").notNull().references(() => vendorEvaluations.id),
+  date: timestamp("date").notNull(),
+  attendees: text("attendees"),
+  minutes: text("minutes"),
+});
+
+export const attachments = pgTable("attachments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id").notNull(),
+  filename: text("filename").notNull(),
+  url: text("url").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const decisions = pgTable("decisions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  entity: text("entity").notNull(),
+  entityId: text("entity_id").notNull(),
+  selectedOption: text("selected_option").notNull(),
+  rationale: text("rationale").notNull(),
+  approverUserId: varchar("approver_user_id").references(() => platformUsers.id),
+  decidedAt: timestamp("decided_at").defaultNow().notNull(),
+  pdfUrl: text("pdf_url"),
+});
+
+// ============================================================================
+// PROGRAMMES FRAMEWORK
+// ============================================================================
+
+export const programmes = pgTable("programmes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  siteId: varchar("site_id").references(() => sites.id),
+  name: text("name").notNull(),
+  category: programmeCategoryEnum("category").notNull(),
+  enabled: boolean("enabled").notNull().default(false),
+  ownerUserId: varchar("owner_user_id").references(() => platformUsers.id),
+  reviewCadenceDays: integer("review_cadence_days"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const cohortDefs = pgTable("cohort_defs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  programmeId: varchar("programme_id").notNull().references(() => programmes.id),
+  version: integer("version").notNull(),
+  rules: json("rules").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const templates = pgTable("templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  programmeId: varchar("programme_id").references(() => programmes.id),
+  channel: channelEnum("channel").notNull(),
+  languageCode: text("language_code").notNull(),
+  readabilityGrade: integer("readability_grade"),
+  version: integer("version").notNull(),
+  content: text("content").notNull(),
+  status: templateStatusEnum("status").notNull(),
+  approvedAt: timestamp("approved_at"),
+});
+
+export const campaigns = pgTable("campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  programmeId: varchar("programme_id").notNull().references(() => programmes.id),
+  name: text("name").notNull(),
+  channel: channelEnum("channel").notNull(),
+  schedule: text("schedule"),
+  status: campaignStatusEnum("status").notNull(),
+});
+
+export const campaignMetrics = pgTable("campaign_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").notNull().references(() => campaigns.id),
+  weekStart: timestamp("week_start").notNull(),
+  invited: integer("invited").notNull(),
+  responded: integer("responded").notNull(),
+  completed: integer("completed").notNull(),
+});
+
+export const findings = pgTable("findings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  programmeId: varchar("programme_id").notNull().references(() => programmes.id),
+  severity: findingSeverityEnum("severity").notNull(),
+  description: text("description").notNull(),
+  ownerUserId: varchar("owner_user_id").references(() => platformUsers.id),
+  dueDate: timestamp("due_date"),
+  status: findingStatusEnum("status").notNull(),
+});
+
+export const recommendations = pgTable("recommendations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  programmeId: varchar("programme_id").notNull().references(() => programmes.id),
+  optionLabel: text("option_label").notNull(),
+  rationale: text("rationale").notNull(),
+  risk: text("risk"),
+  status: recommendationStatusEnum("status").notNull(),
+  coolOffUntil: timestamp("cool_off_until"),
+});
+
+export const programmeDecisions = pgTable("programme_decisions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  programmeId: varchar("programme_id").notNull().references(() => programmes.id),
+  selectedOption: text("selected_option").notNull(),
+  approverUserId: varchar("approver_user_id").references(() => platformUsers.id),
+  decidedAt: timestamp("decided_at").defaultNow().notNull(),
+  pdfUrl: text("pdf_url"),
+});
+
+// ============================================================================
+// GOVERNANCE CORE
+// ============================================================================
+
+export const hazards = pgTable("hazards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").references(() => sites.id),
+  productName: text("product_name").notNull(),
+  description: text("description").notNull(),
+  severity: integer("severity").notNull(),
+  likelihood: integer("likelihood").notNull(),
+  riskRating: integer("risk_rating").notNull(),
+  status: hazardStatusEnum("status").notNull(),
+  ownerUserId: varchar("owner_user_id").references(() => platformUsers.id),
+  nextReviewDate: timestamp("next_review_date"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const csrms = pgTable("csrms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hazardId: varchar("hazard_id").references(() => hazards.id),
+  programmeId: varchar("programme_id").references(() => programmes.id),
+  mitigations: text("mitigations").notNull(),
+  residualRisk: integer("residual_risk"),
+  status: csrmStatusEnum("status").notNull(),
+  approvedAt: timestamp("approved_at"),
+});
+
+export const safetyFiles = pgTable("safety_files", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  siteId: varchar("site_id").references(() => sites.id),
+  version: integer("version").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const safetyCases = pgTable("safety_cases", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").references(() => sites.id),
+  programmeId: varchar("programme_id").references(() => programmes.id),
+  sections: json("sections").notNull(),
+  status: safetyCaseStatusEnum("status").notNull(),
+  approvedByUserId: varchar("approved_by_user_id").references(() => platformUsers.id),
+  approvedAt: timestamp("approved_at"),
+});
+
+export const dpias = pgTable("dpias", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").references(() => sites.id),
+  programmeId: varchar("programme_id").references(() => programmes.id),
+  content: json("content").notNull(),
+  status: dpiaStatusEnum("status").notNull(),
+});
+
+export const dtacEvidence = pgTable("dtac_evidence", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").references(() => sites.id),
+  domain: text("domain").notNull(),
+  status: dtacStatusEnum("status").notNull(),
+  linkUrl: text("link_url"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const incidents = pgTable("incidents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").references(() => sites.id),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  severity: incidentSeverityEnum("severity").notNull(),
+  occurredAt: timestamp("occurred_at").notNull(),
+  linkedHazardId: varchar("linked_hazard_id").references(() => hazards.id),
+  actions: text("actions"),
+  status: incidentStatusEnum("status").notNull(),
+});
+
+// ============================================================================
+// INSERT SCHEMAS & TYPES
+// ============================================================================
+
+export const insertOrgSchema = createInsertSchema(orgs).omit({ id: true, createdAt: true });
+export const insertSiteSchema = createInsertSchema(sites).omit({ id: true, createdAt: true });
+export const insertPlatformUserSchema = createInsertSchema(platformUsers).omit({ id: true, createdAt: true });
+export const insertProgrammeSchema = createInsertSchema(programmes).omit({ id: true, createdAt: true });
+export const insertHazardSchema = createInsertSchema(hazards).omit({ id: true, createdAt: true });
+export const insertVendorEvaluationSchema = createInsertSchema(vendorEvaluations).omit({ id: true, createdAt: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true });
+export const insertTemplateSchema = createInsertSchema(templates).omit({ id: true });
+export const insertSafetyCaseSchema = createInsertSchema(safetyCases).omit({ id: true });
+
+export type Org = typeof orgs.$inferSelect;
+export type Site = typeof sites.$inferSelect;
+export type PlatformUser = typeof platformUsers.$inferSelect;
+export type Programme = typeof programmes.$inferSelect;
+export type Hazard = typeof hazards.$inferSelect;
+export type VendorEvaluation = typeof vendorEvaluations.$inferSelect;
+export type Campaign = typeof campaigns.$inferSelect;
+export type Template = typeof templates.$inferSelect;
+export type SafetyCase = typeof safetyCases.$inferSelect;
+export type Incident = typeof incidents.$inferSelect;
+export type CSRM = typeof csrms.$inferSelect;
+export type Decision = typeof decisions.$inferSelect;
