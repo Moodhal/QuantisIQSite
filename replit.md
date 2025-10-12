@@ -4,6 +4,51 @@
 A premium one-page marketing website for QuantisIQ, a digital health transformation and governance consultancy. The site features Apple-inspired design with calm gradients, balanced spacing, smooth animations, and comprehensive information about their services.
 
 ## Recent Changes
+- **October 12, 2025**: Global navigation system and cross-route enhancements
+  - **Header Navigation Overhaul**:
+    - Updated navigation links: About | Services | Experience | Insights | FAQ | Contact (reordered for logical flow)
+    - Added Login link to header for client access (links to /login page)
+    - Enhanced Book Consultation CTA with cross-route navigation support (navigates to / then scrolls to #contact)
+    - Implemented dual-logo system with smooth transitions based on scroll state
+    - All navigation links support cross-route anchor navigation (work from any page)
+  - **Mobile Navigation**:
+    - Created full-screen mobile menu with slide-over animation (200-250ms)
+    - Implemented accessibility features: focus trap, ESC key to close, ARIA labels, scroll lock
+    - Added hamburger menu icon with animated bars
+    - Mobile menu includes all nav links, Book Consultation CTA, and Login link
+    - Proper keyboard navigation support (Enter/Space/Tab/Escape)
+  - **Floating Mobile CTA**:
+    - Bottom-right pill button with "Book" text linking to /#contact
+    - Only visible on mobile viewports (<768px)
+    - Automatically hides when mobile menu is open
+    - Smooth scroll and focus management on contact form
+  - **Login Page** (/login):
+    - Created client login interface with email/password form
+    - Added "Client access coming soon" placeholder message
+    - Implemented shared Header/Footer for consistent branding
+    - "Contact us" link navigates to homepage and scrolls to contact section
+    - Back to site navigation for easy return
+  - **Shared Header/Footer Across All Routes**:
+    - Platform page (/platform): Added Header and Footer with scroll state
+    - Experience page (/experience/gp-pathfinder-clinics): Added Header and Footer
+    - Insights pages (/insights/:slug): Added Header and Footer
+    - All pages maintain consistent navigation and branding
+  - **GovernanceFlow Mobile Optimization**:
+    - Desktop: Horizontal timeline with 6 interactive nodes
+    - Mobile (<768px): Vertical stepper layout with expandable cards
+    - Gradient connecting line between steps
+    - Numbered circles for step indicators
+    - Full keyboard accessibility with Enter/Space to expand
+  - **Cross-Route Navigation**:
+    - Smooth scroll to anchor sections from any page (e.g., /#contact works from /login, /platform, etc.)
+    - Focus management: automatically focuses on contact form name input after navigation
+    - Consistent navigation behavior across all pages and components
+  - **Accessibility & Testing**:
+    - Comprehensive e2e testing: desktop nav, mobile menu, cross-route anchors, floating CTA, login flow
+    - Full keyboard navigation support across all interactive elements
+    - Proper ARIA roles, labels, and focus management
+    - Screen reader compatible navigation structure
+
 - **October 12, 2025**: FAQ section implementation
   - **New Section Features**:
     - Added comprehensive FAQ section positioned above Contact with 10 NHS-focused questions
@@ -103,9 +148,16 @@ A premium one-page marketing website for QuantisIQ, a digital health transformat
 11. **Footer**: Gradient divider with centered logo and social links
 
 **Standalone Pages:**
-- **/platform**: Placeholder page for platform features (coming soon message)
-- **/experience/gp-pathfinder-clinics**: Detailed case study page with hero, summary panel, challenge/approach/results sections, visual placeholder, and CTA footer
-- **/insights/:slug**: Individual article pages with brand-consistent layout and "Return to Homepage" navigation
+- **/login**: Client login interface with email/password form, shared Header/Footer, "Contact us" cross-route navigation
+- **/platform**: Placeholder page for platform features with shared Header/Footer, "View Platform Overview" and "Back to Home" CTAs
+- **/experience/gp-pathfinder-clinics**: Detailed case study page with shared Header/Footer, hero section, summary panel, challenge/approach/results, visual placeholder
+- **/insights/:slug**: Individual article pages with shared Header/Footer, brand-consistent layout, "Back to Insights" navigation
+
+**Shared Components:**
+- **Header**: Sticky navigation with dual-logo, nav links, Login link, Book Consultation CTA, mobile menu toggle, cross-route anchor support
+- **MobileMenu**: Full-screen slide-over with all nav links, focus trap, ESC close, scroll lock, 200-250ms animations
+- **FloatingCTA**: Bottom-right mobile pill button linking to /#contact, hidden when mobile menu is open
+- **Footer**: Gradient divider with centered logo and social links (shared across all routes)
 
 ### Backend (Express + TypeScript)
 - **Contact Form API**: `/api/contact` endpoint for consultation requests
