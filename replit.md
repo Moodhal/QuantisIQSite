@@ -4,6 +4,25 @@
 A premium one-page marketing website for QuantisIQ, a digital health transformation and governance consultancy. The site features Apple-inspired design with calm gradients, balanced spacing, smooth animations, and comprehensive information about their services.
 
 ## Recent Changes
+- **October 12, 2025**: FAQ section implementation
+  - **New Section Features**:
+    - Added comprehensive FAQ section positioned above Contact with 10 NHS-focused questions
+    - Implemented client-side search filtering for real-time question filtering
+    - Added deep-linking support with hash-based navigation (#faq-{id})
+    - Created responsive accordion: single-open on desktop, multi-open on mobile
+    - Built CTA panel with "Contact Us" button linking to contact section
+  - **Brand Styling**:
+    - Applied Indigo→Cyan gradient dividers when accordion items are open
+    - Used theme-aware text colors (foreground/muted-foreground) for dark mode support
+    - Implemented 12px rounded corners and subtle shadow hover states
+  - **SEO & Accessibility**:
+    - Added JSON-LD FAQPage structured data with all 10 Q&A pairs
+    - Full keyboard navigation support via shadcn Accordion (Enter/Space/Escape)
+    - Added "FAQ" link to header navigation
+  - **Integration**:
+    - Positioned FAQ section before Contact section in homepage flow
+    - Hash change listener for dynamic deep-linking after page load
+
 - **October 12, 2025**: Interactive homepage enhancements for NHS/PCN audiences
   - **About Section Updates**:
     - Replaced paragraph with clinician-led messaging emphasizing clinical safety expertise
@@ -71,7 +90,7 @@ A premium one-page marketing website for QuantisIQ, a digital health transformat
 
 ### Pages & Components
 **Homepage Sections:**
-1. **Header**: Sticky navigation with dual-logo system (white/dark), gradient underline hover effects
+1. **Header**: Sticky navigation with dual-logo system (white/dark), gradient underline hover effects, includes FAQ link
 2. **Hero**: Full-width gradient background with animated light-beam motif
 3. **About**: Two-column layout with "Core Values" heading and clinician-led messaging
 4. **Services**: 9 interactive cards with modal dialogs showing detailed service info and CTAs (keyboard accessible)
@@ -79,8 +98,9 @@ A premium one-page marketing website for QuantisIQ, a digital health transformat
 6. **Our Experience**: Single case study card (GP Pathfinder Clinics) with Read More CTA
 7. **Insights**: Clickable article cards linking to individual article pages
 8. **Governance Flow**: Interactive timeline with 6 nodes and platform-specific tooltips
-9. **Contact**: Form with email validation and consultation booking
-10. **Footer**: Gradient divider with centered logo and social links
+9. **FAQ**: Accordion-based Q&A section with 10 NHS-focused questions, search filtering, deep-linking, and CTA panel
+10. **Contact**: Form with email validation and consultation booking
+11. **Footer**: Gradient divider with centered logo and social links
 
 **Standalone Pages:**
 - **/platform**: Placeholder page for platform features (coming soon message)
