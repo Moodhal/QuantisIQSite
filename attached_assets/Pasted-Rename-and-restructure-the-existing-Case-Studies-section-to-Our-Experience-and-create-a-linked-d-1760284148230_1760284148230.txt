@@ -1,0 +1,66 @@
+Rename and restructure the existing “Case Studies” section to “Our Experience” and create a linked detailed page.
+
+HOMEPAGE CHANGES:
+1. Change the section title from “Case Studies” to “Our Experience”.
+2. Remove the placeholder cards currently displayed.
+3. Replace them with a single experience card using this content:
+
+   Title: “GP Pathfinder Clinics — Safer Digital Transformation”
+   Summary: “QuantisIQ supported a governance refresh across multiple primary care sites, enabling full DCB0160 alignment, hazard workshops, and CSRM maintenance. This project informed the QuantisIQ model for safe, scalable digital transformation.”
+   Button: “Read More”
+
+4. When the “Read More” button is clicked, route to a new page: `/experience/gp-pathfinder-clinics`.
+5. Below the card, add centred text:
+   “More experience stories will be added as QuantisIQ expands its portfolio.”
+
+6. Keep the same card layout, animations, and spacing as before.
+
+NEW PAGE SETUP:
+Create a new route `/experience/gp-pathfinder-clinics` with the following structure.
+
+1. **Hero Section**
+   - Gradient background (indigo→cyan).
+   - Title: “GP Pathfinder Clinics — Safer Digital Transformation”
+   - Subtitle: “Clinical governance refresh, DCB0160 compliance, and scalable digital review model”
+
+2. **Summary Panel**
+   - Display as a highlighted box near the top:
+     - Sector: Primary Care / NHS
+     - Location: North West London
+     - Timeline: 2024–2025
+     - Scope: 6 multi-site GP practices
+
+3. **The Challenge**
+   - Paragraph: “Practices needed a governance refresh to safely scale digital reviews, integrate AI tools, and align with DCB0160 and DTAC standards.”
+
+4. **Our Approach**
+   - Bulleted list:
+     • Facilitated hazard identification workshops within MDTs.  
+     • Developed unified Clinical Safety Files and CSRMs for each tool.  
+     • Conducted DCB0129/0160 compliance mapping.  
+     • Designed SOPs and CSO review workflows.  
+     • Built a prototype QuantisIQ dashboard to track governance actions.
+
+5. **The Results**
+   - Bulleted list:
+     • 100% DCB0160 compliance achieved.  
+     • Automated governance reminders introduced.  
+     • 40% reduction in time to sign-off.  
+     • Standardised documentation across all sites.
+
+6. **Visual Placeholder**
+   - Insert a placeholder dashboard image or abstract gradient card.
+   - Caption: “QuantisIQ Dashboard Prototype — Governance Tracking View.”
+
+7. **CTA Footer**
+   - Text: “Learn how QuantisIQ can support your practice transformation.”
+   - Button: “Book a Consultation” linking back to the Contact section of the homepage.
+
+STYLE & INTERACTION:
+- Maintain brand palette (indigo→cyan gradient, off-white backgrounds).
+- Use smooth fade transitions between sections.
+- Fully responsive for mobile.
+- Keep typography consistent with the main site.
+
+GOAL:
+Transform the current Case Studies block into an authentic “Our Experience” section that highlights one real project and links to a detailed standalone page describing the GP Pathfinder Clinics engagement.
