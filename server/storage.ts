@@ -66,7 +66,30 @@ export class DbStorage implements IStorage {
   }
 
   async getAllHazards(orgId: string): Promise<Hazard[]> {
-    return await db.select().from(hazards);
+    // Join through programmes to filter hazards by organization
+    const result = await db
+      .select({
+        id: hazards.id,
+        orgId: hazards.orgId,
+        programmeId: hazards.programmeId,
+        hazardId: hazards.hazardId,
+        productName: hazards.productName,
+        productVersion: hazards.productVersion,
+        hazardDescription: hazards.hazardDescription,
+        hazardType: hazards.hazardType,
+        riskRating: hazards.riskRating,
+        status: hazards.status,
+        identifiedDate: hazards.identifiedDate,
+        owner: hazards.owner,
+        mitigationPlan: hazards.mitigationPlan,
+        targetResolutionDate: hazards.targetResolutionDate,
+        createdAt: hazards.createdAt,
+        updatedAt: hazards.updatedAt,
+      })
+      .from(hazards)
+      .where(eq(hazards.orgId, orgId));
+    
+    return result as Hazard[];
   }
 
   async getAllVendors(orgId: string): Promise<VendorEvaluation[]> {
