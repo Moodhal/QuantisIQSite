@@ -14,6 +14,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Helper function to generate secure token
   const generateToken = () => crypto.randomBytes(32).toString('hex');
 
+  // Simple rate limiter (5 attempts per minute per IP)
+  const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+  
+  const checkRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const attempt = loginAttempts.get(ip);
+    
+    if (!attempt || now > attempt.resetAt) {
+      loginAttempts.set(ip, { count: 1, resetAt: now + 60000 }); // 1 minute
+      return true;
+    }
+    
+    if (attempt.count >= 5) {
+      return false;
+    }
+    
+    attempt.count++;
+    return true;
+  };
+
   // Registration
   app.post("/api/auth/register", async (req, res) => {
     try {
@@ -75,84 +95,266 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Platform Authentication
+  // Login with sessions, rate limiting, and account lockout
   app.post("/api/auth/login", async (req, res) => {
     try {
-      const { email, password } = req.body;
-      
-      if (!email || !password) {
-        return res.status(400).json({ success: false, message: "Email and password required" });
+      // Rate limiting: 5 attempts per minute per IP
+      const ip = req.ip || req.socket.remoteAddress || 'unknown';
+      if (!checkRateLimit(ip)) {
+        return res.status(429).json({ 
+          ok: false, 
+          message: "Too many login attempts. Please try again in a minute." 
+        });
       }
 
+      // Validate input
+      const validation = loginSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          ok: false, 
+          message: fromZodError(validation.error).toString() 
+        });
+      }
+
+      const { email, password } = validation.data;
       const user = await storage.getPlatformUserByEmail(email);
       
       if (!user) {
-        return res.status(401).json({ success: false, message: "Invalid credentials" });
+        return res.status(401).json({ ok: false, message: "Invalid credentials" });
       }
 
+      // Check if account is locked
+      if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
+        const minutesLeft = Math.ceil((new Date(user.lockedUntil).getTime() - Date.now()) / 60000);
+        return res.status(403).json({ 
+          ok: false, 
+          message: `Account locked. Try again in ${minutesLeft} minute${minutesLeft !== 1 ? 's' : ''}.` 
+        });
+      }
+
+      // Verify password (constant-time comparison via bcrypt)
       const validPassword = await bcrypt.compare(password, user.passwordHash);
       
       if (!validPassword) {
-        return res.status(401).json({ success: false, message: "Invalid credentials" });
+        // Increment failed login attempts
+        const failedAttempts = (user.failedLoginAttempts || 0) + 1;
+        const updates: Partial<typeof user> = { failedLoginAttempts: failedAttempts };
+        
+        // Lock account after 10 failed attempts (15 minutes)
+        if (failedAttempts >= 10) {
+          const lockUntil = new Date();
+          lockUntil.setMinutes(lockUntil.getMinutes() + 15);
+          updates.lockedUntil = lockUntil;
+        }
+        
+        await storage.updatePlatformUser(user.id, updates);
+        
+        return res.status(401).json({ ok: false, message: "Invalid credentials" });
       }
 
-      const token = jwt.sign(
-        { userId: user.id, email: user.email, role: user.role, orgId: user.orgId },
-        JWT_SECRET,
-        { expiresIn: "7d" }
-      );
+      // Reset failed attempts on successful login
+      if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+        await storage.updatePlatformUser(user.id, { 
+          failedLoginAttempts: 0, 
+          lockedUntil: null 
+        });
+      }
+
+      // Create session
+      req.session.userId = user.id;
+      req.session.role = user.role;
+      req.session.orgId = user.orgId;
 
       // Don't send password hash to client
       const { passwordHash: _, ...userWithoutPassword } = user;
 
       res.json({
-        success: true,
+        ok: true,
         user: userWithoutPassword,
-        token,
       });
     } catch (error) {
       console.error("Login error:", error);
-      res.status(500).json({ success: false, message: "Login failed" });
+      res.status(500).json({ ok: false, message: "Login failed" });
     }
   });
 
-  app.get("/api/auth/me", async (req, res) => {
+  // Logout
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ ok: false, message: "Logout failed" });
+      }
+      res.clearCookie('qiq_session');
+      res.json({ ok: true, message: "Logged out successfully" });
+    });
+  });
+
+  // Forgot password
+  app.post("/api/auth/forgot", async (req, res) => {
     try {
-      const authHeader = req.headers.authorization;
-      if (!authHeader?.startsWith("Bearer ")) {
-        return res.status(401).json({ success: false, message: "Not authenticated" });
+      const validation = forgotPasswordSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          ok: false, 
+          message: fromZodError(validation.error).toString() 
+        });
       }
 
-      const token = authHeader.substring(7);
-      const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; orgId: string };
-      
-      const user = await storage.getPlatformUserById(decoded.userId);
+      const { email } = validation.data;
+      const user = await storage.getPlatformUserByEmail(email);
+
+      // Always return success (don't leak user existence)
       if (!user) {
-        return res.status(401).json({ success: false, message: "User not found" });
+        return res.json({ 
+          ok: true, 
+          message: "If that email exists, a reset link has been sent." 
+        });
+      }
+
+      // Generate reset token (expires in 1 hour)
+      const token = generateToken();
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 1);
+
+      await storage.createAuthToken({
+        userId: user.id,
+        type: 'reset',
+        token,
+        expiresAt,
+      });
+
+      // In dev mode, return resetUrl for easy testing
+      const resetUrl = `/reset-password?token=${token}`;
+      
+      res.json({
+        ok: true,
+        message: "If that email exists, a reset link has been sent.",
+        ...(IS_DEV && { resetUrl })
+      });
+    } catch (error) {
+      console.error("Forgot password error:", error);
+      res.status(500).json({ ok: false, message: "Password reset request failed" });
+    }
+  });
+
+  // Reset password
+  app.post("/api/auth/reset", async (req, res) => {
+    try {
+      const validation = resetPasswordSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          ok: false, 
+          message: fromZodError(validation.error).toString() 
+        });
+      }
+
+      const { token, newPassword } = validation.data;
+      
+      // Get and validate token
+      const authToken = await storage.getAuthToken(token);
+      
+      if (!authToken || authToken.type !== 'reset') {
+        return res.status(400).json({ ok: false, message: "Invalid or expired reset token" });
+      }
+
+      if (new Date(authToken.expiresAt) < new Date()) {
+        return res.status(400).json({ ok: false, message: "Reset token has expired" });
+      }
+
+      // Hash new password with bcrypt cost 12
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+
+      // Update user password
+      await storage.updatePlatformUser(authToken.userId, { passwordHash });
+
+      // Consume the token
+      await storage.consumeAuthToken(authToken.id);
+
+      res.json({
+        ok: true,
+        message: "Password reset successful. You can now log in with your new password."
+      });
+    } catch (error) {
+      console.error("Reset password error:", error);
+      res.status(500).json({ ok: false, message: "Password reset failed" });
+    }
+  });
+
+  // Email verification
+  app.get("/verify", async (req, res) => {
+    try {
+      const token = req.query.token as string;
+      
+      if (!token) {
+        return res.redirect('/login?error=invalid_token');
+      }
+
+      // Get and validate token
+      const authToken = await storage.getAuthToken(token);
+      
+      if (!authToken || authToken.type !== 'verify') {
+        return res.redirect('/login?error=invalid_token');
+      }
+
+      if (new Date(authToken.expiresAt) < new Date()) {
+        return res.redirect('/login?error=token_expired');
+      }
+
+      // Mark email as verified
+      await storage.updatePlatformUser(authToken.userId, { 
+        emailVerifiedAt: new Date() 
+      });
+
+      // Consume the token
+      await storage.consumeAuthToken(authToken.id);
+
+      // Redirect to login with verified flag
+      res.redirect('/login?verified=1');
+    } catch (error) {
+      console.error("Verification error:", error);
+      res.redirect('/login?error=verification_failed');
+    }
+  });
+
+  // Get current user (session-based)
+  app.get("/api/auth/me", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ ok: false, message: "Not authenticated" });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user) {
+        return res.status(401).json({ ok: false, message: "User not found" });
       }
 
       const org = user.orgId ? await storage.getOrgById(user.orgId) : null;
       const { passwordHash: _, ...userWithoutPassword } = user;
       
-      res.json({ success: true, user: { ...userWithoutPassword, org } });
+      res.json({ 
+        ok: true, 
+        user: { 
+          ...userWithoutPassword, 
+          org,
+          email_verified: !!user.emailVerifiedAt 
+        } 
+      });
     } catch (error) {
-      res.status(401).json({ success: false, message: "Invalid token" });
+      res.status(401).json({ ok: false, message: "Session invalid" });
     }
   });
 
-  // Platform API routes (require auth)
+  // Platform API routes (require auth via session)
   const authMiddleware = (req: any, res: any, next: any) => {
-    try {
-      const authHeader = req.headers.authorization;
-      if (!authHeader?.startsWith("Bearer ")) {
-        return res.status(401).json({ success: false, message: "Not authenticated" });
-      }
-      const token = authHeader.substring(7);
-      req.user = jwt.verify(token, JWT_SECRET);
-      next();
-    } catch (error) {
-      res.status(401).json({ success: false, message: "Invalid token" });
+    if (!req.session.userId) {
+      return res.status(401).json({ ok: false, message: "Not authenticated" });
     }
+    req.user = { 
+      userId: req.session.userId, 
+      role: req.session.role,
+      orgId: req.session.orgId 
+    };
+    next();
   };
 
   app.get("/api/programmes", authMiddleware, async (req: any, res) => {

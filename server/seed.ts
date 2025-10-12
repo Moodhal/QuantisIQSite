@@ -1,6 +1,7 @@
 import { db } from "./db";
 import * as schema from "../shared/schema";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
@@ -69,48 +70,72 @@ export async function seedPlatformData() {
 
   console.log("✓ Created 5 sites");
 
-  // Create demo users with different roles
-  const hashedPassword = await bcrypt.hash("password123", 10);
+  // Create demo users with different roles (bcrypt cost 12)
+  const hashedPassword = await bcrypt.hash("password123", 12);
   
   const users = await db.insert(schema.platformUsers).values([
     {
       email: "admin@nwlondonpcn.nhs.uk",
       name: "Sarah Chen",
-      password: hashedPassword,
+      passwordHash: hashedPassword,
       role: "ORG_ADMIN",
       orgId: org.id,
+      emailVerifiedAt: new Date(), // Pre-verified for dev testing
     },
     {
       email: "cso@nwlondonpcn.nhs.uk",
       name: "Dr. James Mitchell",
-      password: hashedPassword,
+      passwordHash: hashedPassword,
       role: "CSO",
       orgId: org.id,
+      emailVerifiedAt: new Date(),
     },
     {
       email: "gov@nwlondonpcn.nhs.uk",
       name: "Priya Sharma",
-      password: hashedPassword,
+      passwordHash: hashedPassword,
       role: "GOV_LEAD",
       orgId: org.id,
+      emailVerifiedAt: new Date(),
     },
     {
       email: "manager@nwlondonpcn.nhs.uk",
       name: "David Thompson",
-      password: hashedPassword,
+      passwordHash: hashedPassword,
       role: "SERVICE_MANAGER",
       orgId: org.id,
+      emailVerifiedAt: new Date(),
     },
     {
       email: "auditor@nwlondonpcn.nhs.uk",
       name: "Emma Wilson",
-      password: hashedPassword,
+      passwordHash: hashedPassword,
       role: "AUDITOR",
       orgId: org.id,
+      emailVerifiedAt: new Date(),
     },
   ]).returning();
 
   console.log("✓ Created 5 demo users (password: password123)");
+
+  // Create founder admin user (dev only)
+  const IS_DEV = process.env.APP_ENV !== "prod" && process.env.NODE_ENV !== "production";
+  if (IS_DEV) {
+    const founderPassword = crypto.randomBytes(16).toString('hex');
+    const founderHash = await bcrypt.hash(founderPassword, 12);
+    
+    await db.insert(schema.platformUsers).values({
+      email: "founder@quantisiq.dev",
+      name: "Founder Admin",
+      passwordHash: founderHash,
+      role: "ORG_ADMIN",
+      orgId: null,
+      emailVerifiedAt: new Date(),
+    });
+    
+    console.log(`✓ Created founder admin: founder@quantisiq.dev`);
+    console.log(`  Password: ${founderPassword}`);
+  }
 
   // Create programmes
   const programmes = await db.insert(schema.programmes).values([
