@@ -60,7 +60,18 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
 ### System Design Choices
 - **Authentication System**: Enterprise-grade session-based auth with HttpOnly cookies, bcrypt cost 12, rate limiting (5/min), account lockout (10 attempts = 15 min), email verification, and password reset flows. Dev-friendly with verifyUrl/resetUrl in development mode.
 - **Multi-tenancy**: Designed to support multiple organizations with data isolation at the storage layer.
-- **Dashboard**: Role-aware metrics cards (Sites, Programmes, Hazards, Vendors), DCB0160 compliance tracking, quick actions panel for governance workflows, and real-time data from the seeded database.
+- **Dashboard** (`/app/home`): 
+    - **Status Strip**: Organization/site context, time period selector, data freshness indicator, connector status badges (ODS, GPPS, FFT, QOF, GPAD, NHS App)
+    - **Role-Aware Top Cards**: Dynamic top row showing 4 cards based on user role:
+        - **CSO/Ops Manager**: My Actions, Reviews Due, High Risks, Incidents
+        - **Viewer/ICB**: Assurance RAG, Overdue Governance, Top Residual Risks, DTAC Progress
+        - **Service Manager**: Sites Needing Attention, Releases & Changes, etc.
+    - **Dashboard Cards**: 13+ metric cards with sparkline charts, RAG status badges (Red/Amber/Green), and contextual tooltips
+    - **Deep Dive Summary Strip**: Full-width vendor evaluation status with programme review badges and CTA button
+    - **Quick Actions Panel**: Governance workflow shortcuts (Start Hazard Workshop, Review CSRMs) and tertiary links (Add Programme, Create Campaign)
+    - **Additional Metrics**: Digital Access (GPAD), NHS App Uptake, Programme Heatmap, Website Audit Score, DTAC Progress
+    - **Navigation**: All cards clickable with filter preservation via query parameters; routes to placeholder pages with "Coming Soon" content
+    - **Accessibility**: Complete test ID coverage, keyboard navigation (Tab + Enter), ARIA labels, responsive grid (3→2→1 cols)
 - **Content Structure**: Homepage sections include Header, Hero, About, Services, Platform, Our Experience, Insights, Governance Flow, FAQ, Contact, and Footer. Standalone pages for Login, Platform overview, Case Studies, and Insights articles.
 
 ## External Dependencies
