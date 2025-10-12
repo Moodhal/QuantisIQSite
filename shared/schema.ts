@@ -47,6 +47,7 @@ export type ContactSubmission = typeof contactSubmissions.$inferSelect;
 
 export const orgTypeEnum = pgEnum("org_type", ["PCN", "Practice", "Trust"]);
 export const userRoleEnum = pgEnum("user_role", ["ORG_ADMIN", "CSO", "GOV_LEAD", "SERVICE_MANAGER", "VIEWER", "AUDITOR"]);
+export const tokenTypeEnum = pgEnum("token_type", ["verify", "reset"]);
 export const connectorTypeEnum = pgEnum("connector_type", ["ODS", "GPAD", "NHS_APP", "GPPS", "FFT", "QOF"]);
 export const connectorStatusEnum = pgEnum("connector_status", ["CONNECTED", "MANUAL", "OFF"]);
 export const baselineMetricEnum = pgEnum("baseline_metric", ["LIST_SIZE", "GPPS_ACCESS", "FFT", "QOF_SCORE", "IMD_DECILE"]);
@@ -93,10 +94,24 @@ export const sites = pgTable("sites", {
 export const platformUsers = pgTable("platform_users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
-  name: text("name").notNull(),
-  password: text("password").notNull(),
-  role: userRoleEnum("role").notNull(),
-  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  name: text("name"),
+  passwordHash: text("password_hash").notNull(),
+  role: userRoleEnum("role").notNull().default('ORG_ADMIN'),
+  orgId: varchar("org_id").references(() => orgs.id),
+  emailVerifiedAt: timestamp("email_verified_at"),
+  failedLoginAttempts: integer("failed_login_attempts").default(0).notNull(),
+  lockedUntil: timestamp("locked_until"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const authTokens = pgTable("auth_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => platformUsers.id),
+  type: tokenTypeEnum("type").notNull(),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  consumedAt: timestamp("consumed_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -357,7 +372,15 @@ export const incidents = pgTable("incidents", {
 
 export const insertOrgSchema = createInsertSchema(orgs).omit({ id: true, createdAt: true });
 export const insertSiteSchema = createInsertSchema(sites).omit({ id: true, createdAt: true });
-export const insertPlatformUserSchema = createInsertSchema(platformUsers).omit({ id: true, createdAt: true });
+export const insertPlatformUserSchema = createInsertSchema(platformUsers).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  failedLoginAttempts: true,
+  lockedUntil: true,
+  emailVerifiedAt: true,
+});
+export const insertAuthTokenSchema = createInsertSchema(authTokens).omit({ id: true, createdAt: true });
 export const insertProgrammeSchema = createInsertSchema(programmes).omit({ id: true, createdAt: true });
 export const insertHazardSchema = createInsertSchema(hazards).omit({ id: true, createdAt: true });
 export const insertVendorEvaluationSchema = createInsertSchema(vendorEvaluations).omit({ id: true, createdAt: true });
@@ -365,9 +388,31 @@ export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: tru
 export const insertTemplateSchema = createInsertSchema(templates).omit({ id: true });
 export const insertSafetyCaseSchema = createInsertSchema(safetyCases).omit({ id: true });
 
+// Auth-specific validation schemas
+export const registerSchema = z.object({
+  email: z.string().email("Please enter a valid email address").transform(val => val.toLowerCase().trim()),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  name: z.string().optional(),
+});
+
+export const loginSchema = z.object({
+  email: z.string().email("Please enter a valid email address").transform(val => val.toLowerCase().trim()),
+  password: z.string().min(1, "Password is required"),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().email("Please enter a valid email address").transform(val => val.toLowerCase().trim()),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, "Token is required"),
+  newPassword: z.string().min(8, "Password must be at least 8 characters"),
+});
+
 export type Org = typeof orgs.$inferSelect;
 export type Site = typeof sites.$inferSelect;
 export type PlatformUser = typeof platformUsers.$inferSelect;
+export type AuthToken = typeof authTokens.$inferSelect;
 export type Programme = typeof programmes.$inferSelect;
 export type Hazard = typeof hazards.$inferSelect;
 export type VendorEvaluation = typeof vendorEvaluations.$inferSelect;

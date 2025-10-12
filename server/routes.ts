@@ -24,7 +24,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ success: false, message: "Invalid credentials" });
       }
 
-      const validPassword = await bcrypt.compare(password, user.password);
+      const validPassword = await bcrypt.compare(password, user.passwordHash);
       
       if (!validPassword) {
         return res.status(401).json({ success: false, message: "Invalid credentials" });
@@ -36,8 +36,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { expiresIn: "7d" }
       );
 
-      // Don't send password to client
-      const { password: _, ...userWithoutPassword } = user;
+      // Don't send password hash to client
+      const { passwordHash: _, ...userWithoutPassword } = user;
 
       res.json({
         success: true,
@@ -65,8 +65,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ success: false, message: "User not found" });
       }
 
-      const org = await storage.getOrgById(user.orgId);
-      const { password: _, ...userWithoutPassword } = user;
+      const org = user.orgId ? await storage.getOrgById(user.orgId) : null;
+      const { passwordHash: _, ...userWithoutPassword } = user;
       
       res.json({ success: true, user: { ...userWithoutPassword, org } });
     } catch (error) {
