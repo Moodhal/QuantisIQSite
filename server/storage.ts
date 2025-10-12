@@ -1,10 +1,10 @@
 import {  
   type User, type InsertUser, type ContactSubmission, type InsertContact,
-  type PlatformUser, type Programme, type Hazard, type VendorEvaluation,
-  users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs
+  type PlatformUser, type Programme, type Hazard, type VendorEvaluation, type AuthToken,
+  users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, lt, isNull } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -19,11 +19,19 @@ export interface IStorage {
   // Platform methods
   getPlatformUserByEmail(email: string): Promise<PlatformUser | undefined>;
   getPlatformUserById(id: string): Promise<PlatformUser | undefined>;
+  createPlatformUser(user: Omit<PlatformUser, 'id' | 'createdAt' | 'updatedAt' | 'failedLoginAttempts' | 'lockedUntil' | 'emailVerifiedAt'>): Promise<PlatformUser>;
+  updatePlatformUser(id: string, updates: Partial<PlatformUser>): Promise<PlatformUser>;
   getAllProgrammes(orgId: string): Promise<Programme[]>;
   getAllHazards(orgId: string): Promise<Hazard[]>;
   getAllVendors(orgId: string): Promise<VendorEvaluation[]>;
   getAllSites(orgId: string): Promise<any[]>;
   getOrgById(id: string): Promise<any>;
+  
+  // Auth tokens
+  createAuthToken(token: { userId: string; type: 'verify' | 'reset'; token: string; expiresAt: Date }): Promise<AuthToken>;
+  getAuthToken(token: string): Promise<AuthToken | undefined>;
+  consumeAuthToken(tokenId: string): Promise<void>;
+  deleteExpiredTokens(): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -66,30 +74,16 @@ export class DbStorage implements IStorage {
   }
 
   async getAllHazards(orgId: string): Promise<Hazard[]> {
-    // Join through programmes to filter hazards by organization
-    const result = await db
-      .select({
-        id: hazards.id,
-        orgId: hazards.orgId,
-        programmeId: hazards.programmeId,
-        hazardId: hazards.hazardId,
-        productName: hazards.productName,
-        productVersion: hazards.productVersion,
-        hazardDescription: hazards.hazardDescription,
-        hazardType: hazards.hazardType,
-        riskRating: hazards.riskRating,
-        status: hazards.status,
-        identifiedDate: hazards.identifiedDate,
-        owner: hazards.owner,
-        mitigationPlan: hazards.mitigationPlan,
-        targetResolutionDate: hazards.targetResolutionDate,
-        createdAt: hazards.createdAt,
-        updatedAt: hazards.updatedAt,
-      })
-      .from(hazards)
-      .where(eq(hazards.orgId, orgId));
+    // Filter hazards by organization through sites
+    const orgSites = await this.getAllSites(orgId);
+    const siteIds = orgSites.map(s => s.id);
     
-    return result as Hazard[];
+    if (siteIds.length === 0) {
+      return [];
+    }
+    
+    const result = await db.select().from(hazards);
+    return result.filter(h => h.siteId && siteIds.includes(h.siteId));
   }
 
   async getAllVendors(orgId: string): Promise<VendorEvaluation[]> {
@@ -103,6 +97,47 @@ export class DbStorage implements IStorage {
   async getOrgById(id: string): Promise<any> {
     const result = await db.select().from(orgs).where(eq(orgs.id, id));
     return result[0];
+  }
+
+  async createPlatformUser(user: Omit<PlatformUser, 'id' | 'createdAt' | 'updatedAt' | 'failedLoginAttempts' | 'lockedUntil' | 'emailVerifiedAt'>): Promise<PlatformUser> {
+    const result = await db.insert(platformUsers).values({
+      ...user,
+      failedLoginAttempts: 0,
+    }).returning();
+    return result[0];
+  }
+
+  async updatePlatformUser(id: string, updates: Partial<PlatformUser>): Promise<PlatformUser> {
+    const result = await db.update(platformUsers)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(platformUsers.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async createAuthToken(token: { userId: string; type: 'verify' | 'reset'; token: string; expiresAt: Date }): Promise<AuthToken> {
+    const result = await db.insert(authTokens).values(token).returning();
+    return result[0];
+  }
+
+  async getAuthToken(token: string): Promise<AuthToken | undefined> {
+    const result = await db.select().from(authTokens)
+      .where(and(
+        eq(authTokens.token, token),
+        isNull(authTokens.consumedAt)
+      ));
+    return result[0];
+  }
+
+  async consumeAuthToken(tokenId: string): Promise<void> {
+    await db.update(authTokens)
+      .set({ consumedAt: new Date() })
+      .where(eq(authTokens.id, tokenId));
+  }
+
+  async deleteExpiredTokens(): Promise<void> {
+    await db.delete(authTokens)
+      .where(lt(authTokens.expiresAt, new Date()));
   }
 }
 

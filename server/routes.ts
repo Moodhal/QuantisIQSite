@@ -1,14 +1,80 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertContactSchema } from "@shared/schema";
+import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
 
 const JWT_SECRET = process.env.JWT_SECRET || "quantisiq-dev-secret-key-change-in-production";
+const IS_DEV = process.env.APP_ENV !== "prod" && process.env.NODE_ENV !== "production";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Helper function to generate secure token
+  const generateToken = () => crypto.randomBytes(32).toString('hex');
+
+  // Registration
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      // Validate input
+      const validation = registerSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          ok: false, 
+          message: fromZodError(validation.error).toString() 
+        });
+      }
+
+      const { email, password, name } = validation.data;
+
+      // Check if email already exists
+      const existing = await storage.getPlatformUserByEmail(email);
+      if (existing) {
+        return res.status(400).json({ 
+          ok: false, 
+          message: "Email already registered" 
+        });
+      }
+
+      // Hash password with bcrypt cost 12
+      const passwordHash = await bcrypt.hash(password, 12);
+
+      // Create user
+      const user = await storage.createPlatformUser({
+        email,
+        name: name || null,
+        passwordHash,
+        role: 'ORG_ADMIN',
+        orgId: null, // Will be set later when user creates/joins org
+      });
+
+      // Generate verification token (expires in 7 days)
+      const token = generateToken();
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      await storage.createAuthToken({
+        userId: user.id,
+        type: 'verify',
+        token,
+        expiresAt,
+      });
+
+      // In dev mode, return verifyUrl for easy testing
+      const verifyUrl = `/verify?token=${token}`;
+      
+      res.json({
+        ok: true,
+        message: "Registration successful. Please verify your email.",
+        ...(IS_DEV && { verifyUrl })
+      });
+    } catch (error) {
+      console.error("Registration error:", error);
+      res.status(500).json({ ok: false, message: "Registration failed" });
+    }
+  });
+
   // Platform Authentication
   app.post("/api/auth/login", async (req, res) => {
     try {
