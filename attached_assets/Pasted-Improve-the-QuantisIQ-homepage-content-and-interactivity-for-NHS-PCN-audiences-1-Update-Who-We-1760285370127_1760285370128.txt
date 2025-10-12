@@ -1,0 +1,35 @@
+Improve the QuantisIQ homepage content and interactivity for NHS/PCN audiences.
+
+1. Update “Who We Are” section:
+   - Replace the paragraph with:
+     “QuantisIQ is a clinician-led digital health consultancy transforming how NHS organisations embed digital change safely. We unite governance, innovation, and patient inclusion — helping systems move faster without compromising safety. Our team includes GPs, CSOs, and digital specialists who’ve delivered transformation programmes across primary care, supporting DCB0160 compliance, workflow redesign, and inclusive digital access.”
+   - Keep the Safety / Transformation / Inclusion icons, but relabel them as “Core Values”.
+
+2. Enhance “Our Services” section:
+   - Make each service card clickable.
+   - On click, open a small modal showing a 2–3 sentence summary and a “Learn More” button.
+   - Example for Governance & Clinical Safety:
+     “Support from concept to sign-off — hazard workshops, DCB0160/0129 compliance, safety file authoring, and CSO accreditation.”
+   - Keep visuals and hover animations consistent with the brand gradient.
+
+3. Improve “Insights & Thought Leadership” section:
+   - Make each article tile link to a new route `/insights/article-name` (placeholder for now).
+   - Create simple article pages with the same brand layout and typography.
+
+4. Redesign “Our Governance Process” section:
+   - Keep the six-step timeline layout.
+   - Add hover tooltips or expandable text boxes for each circle:
+     1. Hazard Log — “Identify, document, and track hazards with our guided workshop toolkit.”
+     2. Safety Case — “Develop DCB0160-aligned safety case with CSO sign-off.”
+     3. DPIA — “Complete DPIA with automated risk scoring and mitigation tracking.”
+     4. DTAC — “Manage your evidence portfolio for NHS digital compliance.”
+     5. Deployment — “Controlled release with user validation and governance approval.”
+     6. Audit & Review — “Monitor governance via QuantisIQ dashboard with automated reminders.”
+
+5. Maintain consistency:
+   - Same gradient theme (indigo→cyan).
+   - Fade-up animation for new text and tooltips.
+   - Ensure full responsiveness across mobile and tablet.
+
+Goal:
+Make the homepage more informative, interactive, and persuasive for NHS and PCN stakeholders while preserving the clean QuantisIQ aesthetic.
