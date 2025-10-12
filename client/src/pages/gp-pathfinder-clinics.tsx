@@ -1,10 +1,24 @@
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useInView } from "react-intersection-observer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import { CheckCircle2, ArrowLeft } from "lucide-react";
 
 export default function GPPathfinderClinics() {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
+    };
+
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
   const { ref: summaryRef, inView: summaryInView } = useInView({
     triggerOnce: true,
     threshold: 0.1,
@@ -47,8 +61,9 @@ export default function GPPathfinderClinics() {
 
   return (
     <div className="min-h-screen bg-background">
+      <Header scrolled={scrolled} />
       {/* Hero Section */}
-      <section className="relative py-24 md:py-32 bg-gradient-to-br from-primary via-secondary to-primary overflow-hidden">
+      <section className="relative pt-32 pb-24 md:pt-40 md:pb-32 bg-gradient-to-br from-primary via-secondary to-primary overflow-hidden">
         <div className="absolute inset-0 bg-black/20" />
         <div className="relative max-w-[1100px] mx-auto px-6">
           <motion.div
@@ -260,6 +275,7 @@ export default function GPPathfinderClinics() {
           </motion.div>
         </div>
       </section>
+      <Footer />
     </div>
   );
 }

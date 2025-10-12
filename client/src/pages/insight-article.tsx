@@ -1,6 +1,9 @@
+import { useState, useEffect } from "react";
 import { useRoute } from "wouter";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import { ArrowLeft, Clock } from "lucide-react";
 
 const articles: Record<string, {
@@ -50,30 +53,45 @@ const articles: Record<string, {
 };
 
 export default function InsightArticle() {
+  const [scrolled, setScrolled] = useState(true); // Always scrolled on article pages
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
+    };
+
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
   const [, params] = useRoute("/insights/:slug");
   const slug = params?.slug || "";
   const article = articles[slug];
 
   if (!article) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-6">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold text-foreground mb-4">Article Not Found</h1>
-          <Button asChild variant="outline">
-            <a href="/#insights">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Insights
-            </a>
-          </Button>
+      <div className="min-h-screen bg-background">
+        <Header scrolled={scrolled} />
+        <div className="pt-24 min-h-[calc(100vh-200px)] flex items-center justify-center px-6">
+          <div className="text-center">
+            <h1 className="text-3xl font-bold text-foreground mb-4">Article Not Found</h1>
+            <Button asChild variant="outline">
+              <a href="/#insights">
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Insights
+              </a>
+            </Button>
+          </div>
         </div>
+        <Footer />
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border">
+      <Header scrolled={scrolled} />
+      <div className="pt-20 border-b border-border">
         <div className="max-w-[900px] mx-auto px-6 py-6">
           <Button asChild variant="ghost" data-testid="button-back-to-insights">
             <a href="/#insights">
@@ -82,7 +100,7 @@ export default function InsightArticle() {
             </a>
           </Button>
         </div>
-      </header>
+      </div>
 
       {/* Article */}
       <article className="max-w-[900px] mx-auto px-6 py-16">
@@ -138,6 +156,7 @@ export default function InsightArticle() {
           </div>
         </motion.div>
       </article>
+      <Footer />
     </div>
   );
 }

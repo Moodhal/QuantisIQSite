@@ -1,0 +1,46 @@
+Implement the following updates across the QuantisIQ site. Apply them consistently on ALL routes.
+
+A) GLOBAL NAVIGATION (desktop + mobile)
+1) Use a single shared <Header> and <Footer> layout for all pages (/ , /experience/* , /insights/* , /platform , /about , /login).
+2) Desktop header links (left→right):
+   About | Services | Experience | Insights | FAQ | Contact
+   Right side: [Book Consultation] primary CTA + Login (secondary link).
+3) “Book Consultation” always links to "/#contact". If the user is on another route, navigate home then smooth-scroll to #contact and focus the form.
+4) Active link state (underline/gradient bar). Logo click → home.
+
+B) MOBILE NAV (hamburger)
+1) Top-right hamburger opens a full-screen slide-over menu with the SAME links as desktop plus the [Book Consultation] CTA and Login.
+2) Accessibility: focus trap inside menu; ESC/backdrop click closes; aria-labels; keyboard nav; body scroll lock while open.
+3) Animation: 200–250ms fade/slide; chevron icons where appropriate.
+
+C) PERSISTENT CTA
+1) Desktop: keep [Book Consultation] in the header on all pages.
+2) Mobile: add a small floating pill CTA at bottom-right (“Book”) that links to "/#contact". Avoid covering content; 12px corner radius; subtle shadow; hide while the menu is open.
+
+D) LOGIN (placeholder)
+1) Add route /login with a simple, brand-consistent form:
+   - Email, Password, “Sign in”, “Forgot password?” (non-functional placeholder), and a note: “Client access coming soon.”
+2) Keep styling consistent (Inter, gradient accents). Add data-testid attributes.
+3) Add a “Back to site” link to home.
+
+E) GOVERNANCE PROCESS — mobile fix
+1) Keep desktop layout as the current horizontal timeline.
+2) On screens <768px, convert to a VERTICAL STEPPER:
+   - A single gradient line running top→bottom connecting all 6 steps.
+   - Each step has a numbered circle connected to the line; title beneath.
+   - Tap/click expands a small card with the step description (existing copy).
+   - Ensure spacing is even and the sense of FLOW is obvious (no two-column grid).
+3) Accessibility: stepper items keyboard-focusable; Enter/Space toggles details.
+
+F) ROUTING & SCROLL
+1) Smooth-scroll for in-page anchors; cross-route anchor support:
+   - If a link targets "/#contact" (or any "/#id"), route to "/" then, after mount, scroll to the anchor and set focus on the first interactive element (contact form name field).
+2) Preserve scroll position when navigating back to a detail page.
+
+G) STYLING CONSISTENCY
+- Match brand: Inter, indigo→cyan accents, 12px radius, subtle shadows.
+- Add hover/active states for nav and buttons; 200ms transitions.
+- Ensure Lighthouse/mobile performance stays green.
+
+H) TEST HOOKS
+- Add data-testid to: header-nav, mobile-menu-button, mobile-menu, cta-book-header, cta-book-fab, login-form, governance-stepper, governance-step-1..6.
