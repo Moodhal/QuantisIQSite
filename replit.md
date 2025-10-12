@@ -72,6 +72,34 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
     - **Additional Metrics**: Digital Access (GPAD), NHS App Uptake, Programme Heatmap, Website Audit Score, DTAC Progress
     - **Navigation**: All cards clickable with filter preservation via query parameters; routes to placeholder pages with "Coming Soon" content
     - **Accessibility**: Complete test ID coverage, keyboard navigation (Tab + Enter), ARIA labels, responsive grid (3→2→1 cols)
+- **Settings Area** (`/app/settings`):
+    - **Access Control**: Admin-only (ORG_ADMIN role), accessible via Settings button in app header
+    - **7 Tabs**: Organisation, Sites, Data Sources, Users & Roles, Notifications, Branding, Privacy
+    - **Sites Management**: 
+        - ODS code lookup with automatic site information retrieval (name, address, postcode, ICB/PCN codes, IMD decile)
+        - Single and bulk site addition
+        - ODS data refresh capability
+        - Site removal with multi-tenant isolation
+    - **Data Sources Configuration**:
+        - 6 NHS data connectors: GPAD, NHS App, QOF, FFT, GPPS, IMD
+        - Three modes per connector: ON (auto-refresh), MANUAL (CSV upload), OFF (disabled)
+        - Manual refresh with real-time data fetching
+        - CSV upload capability for manual data
+        - Last refresh timestamp tracking
+    - **Backend API Endpoints** (all with auth middleware and multi-tenant isolation):
+        - `GET /api/sites` - List sites
+        - `POST /api/sites` - Add site via ODS lookup with validation
+        - `POST /api/sites/bulk` - Bulk add sites
+        - `POST /api/sites/:id/refresh` - Refresh site from ODS
+        - `DELETE /api/sites/:id` - Remove site
+        - `GET /api/connectors` - List connectors
+        - `POST /api/connectors` - Create connector with validation
+        - `PATCH /api/connectors/:id` - Update connector mode/notes
+        - `POST /api/connectors/:id/refresh` - Fetch latest data
+        - `POST /api/connectors/:id/upload` - Manual CSV upload
+    - **Data Helpers**:
+        - `server/lib/ods-lookup.ts`: Live ODS API integration with mock fallback
+        - `server/lib/connector-fetchers.ts`: 6 NHS data source fetchers with headline metrics and 8-week time series
 - **Content Structure**: Homepage sections include Header, Hero, About, Services, Platform, Our Experience, Insights, Governance Flow, FAQ, Contact, and Footer. Standalone pages for Login, Platform overview, Case Studies, and Insights articles.
 
 ## External Dependencies

@@ -15,7 +15,8 @@ export default function Settings() {
   const [activeTab, setActiveTab] = useState("organisation");
 
   // Check if user is admin
-  const { data: user } = useQuery<any>({ queryKey: ["/api/auth/me"] });
+  const { data: authResponse } = useQuery<any>({ queryKey: ["/api/auth/me"] });
+  const user = authResponse?.user;
   
   if (!user || user.role !== 'ORG_ADMIN') {
     return (
