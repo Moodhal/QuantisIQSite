@@ -1,0 +1,84 @@
+Upgrade authentication to be persistent and secure while still easy to test in Replit.
+
+REQUIREMENTS (DO ALL):
+1) Database (Drizzle + Postgres)
+   - Alter `users` table (or create if missing):
+     id (uuid, pk)
+     email (text, unique, indexed, lowercase)
+     password_hash (text, bcrypt)
+     name (text, nullable)
+     role enum('ORG_ADMIN','CSO','GOV_LEAD','SERVICE_MANAGER','VIEWER','AUDITOR') default 'ORG_ADMIN'
+     org_id (uuid, nullable for now)
+     email_verified_at (timestamp, nullable)
+     created_at (timestamp default now)
+     updated_at (timestamp)
+   - Add `auth_tokens` table:
+     id (uuid, pk)
+     user_id (uuid fk -> users)
+     type enum('verify','reset')
+     token (text, unique)
+     expires_at (timestamp)
+     consumed_at (timestamp, nullable)
+     created_at (timestamp default now)
+
+2) Passwords
+   - Use `bcrypt` with cost 12 (hash on register and on password change).
+   - Never store plain text; never log passwords.
+   - Add unique constraint on email; return friendly error if taken.
+
+3) Sessions
+   - Server-side sessions with signed, HttpOnly cookie:
+     name: `qiq_session`
+     SameSite=Lax; Secure=true in prod (OK false in dev); HttpOnly=true.
+   - Session payload stores user_id and role only.
+
+4) Routes (server)
+   POST /api/auth/register
+     body: { email, name?, password }
+     - Lowercase + trim email; validate.
+     - Hash password; create user; create a 'verify' token (7 days).
+     - DEV BEHAVIOUR: return { ok:true, verifyUrl:'/verify?token=...' } in JSON so we can click it in dev.
+   POST /api/auth/login
+     body: { email, password }
+     - Constant-time compare with bcrypt; create session cookie.
+     - Rate limit 5/min/IP; lockout 10 failed attempts for 15m.
+   POST /api/auth/logout
+     - Destroy session and clear cookie.
+   POST /api/auth/forgot
+     body: { email }
+     - If user exists, create 'reset' token (1 hour).
+     - DEV: return { ok:true, resetUrl:'/reset-password?token=...' } in JSON (no real email).
+   POST /api/auth/reset
+     body: { token, newPassword }
+     - Verify token is valid and not expired/consumed; rotate password (bcrypt).
+   GET  /api/auth/me
+     - Returns { user:{id,email,role,name,org_id, email_verified:bool} } if logged in.
+   GET  /verify?token=...
+     - Marks email_verified_at; consumes token; redirects to /login?verified=1.
+
+5) Client UI (React)
+   - `/login` supports tabs or toggles: Login | Register | Forgot password | Reset password.
+   - Registration form: email, name (optional), password, submit → show “Check your email” style banner, but in DEV show **Verify** button using the `verifyUrl` from API.
+   - Forgot: email → show banner, and in DEV show a **Reset** button using the `resetUrl`.
+   - Reset page reads token from query, lets user set new password.
+   - After Login → redirect to `/app/home`.
+   - Add small “Create account” and “Forgot password?” links on the login card.
+   - Show inline validation messages; disable submit while loading.
+
+6) Guards
+   - Route guard for `/app/*` uses `/api/auth/me`; if 401, redirect to `/login?next=/app/home`.
+   - Email not verified: allow login in DEV for testing, but show banner “Email not verified — click to verify.” In PROD (env flag), block until verified.
+
+7) Environment & security
+   - `.env` support for `SESSION_SECRET`, `APP_ENV` ('dev'|'prod').
+   - Use `zod` (or similar) validation on all auth payloads.
+   - Do not log secrets or tokens. Console log only the dev `verifyUrl`/`resetUrl`.
+
+8) Admin convenience (dev)
+   - Seed one admin user if none exists:
+     email: `founder@quantisiq.dev`
+     password: generated and printed to server console on first boot (dev only).
+   - Add Admin page to view users and manually verify in dev.
+
+9) Tests / ids
+   - Add `data-testid` to forms and buttons: `auth-login`, `auth-register`, `auth-forgot`, `auth-reset`, `auth-verify`.
