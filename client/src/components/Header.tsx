@@ -12,6 +12,7 @@ export function Header({ scrolled }: HeaderProps) {
     { label: "Services", href: "#services" },
     { label: "Our Experience", href: "#our-experience" },
     { label: "Insights", href: "#insights" },
+    { label: "FAQ", href: "#faq" },
     { label: "Contact", href: "#contact" },
   ];
 
