@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 import PlatformPage from "@/pages/platform";
 import GPPathfinderClinics from "@/pages/gp-pathfinder-clinics";
+import InsightArticle from "@/pages/insight-article";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -14,6 +15,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/platform" component={PlatformPage} />
       <Route path="/experience/gp-pathfinder-clinics" component={GPPathfinderClinics} />
+      <Route path="/insights/:slug" component={InsightArticle} />
       <Route component={NotFound} />
     </Switch>
   );

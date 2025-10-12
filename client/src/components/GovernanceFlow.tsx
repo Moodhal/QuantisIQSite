@@ -6,32 +6,32 @@ const flowNodes = [
   {
     id: 1,
     label: "Hazard Log",
-    description: "Identify and document potential risks and hazards in the digital system",
+    description: "Identify, document, and track hazards with our guided workshop toolkit.",
   },
   {
     id: 2,
     label: "Safety Case",
-    description: "Build comprehensive safety arguments and evidence documentation",
+    description: "Develop DCB0160-aligned safety case with CSO sign-off.",
   },
   {
     id: 3,
     label: "DPIA",
-    description: "Conduct Data Protection Impact Assessment for privacy compliance",
+    description: "Complete DPIA with automated risk scoring and mitigation tracking.",
   },
   {
     id: 4,
     label: "DTAC",
-    description: "Digital Technology Assessment Criteria evaluation and approval",
+    description: "Manage your evidence portfolio for NHS digital compliance.",
   },
   {
     id: 5,
     label: "Deployment",
-    description: "Controlled rollout with continuous monitoring and feedback",
+    description: "Controlled release with user validation and governance approval.",
   },
   {
     id: 6,
     label: "Audit & Review",
-    description: "Ongoing evaluation and optimization of deployed systems",
+    description: "Monitor governance via QuantisIQ dashboard with automated reminders.",
   },
 ];
 

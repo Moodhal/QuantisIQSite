@@ -9,16 +9,19 @@ const insights = [
     title: "Why Governance is the Foundation of Digital Transformation",
     excerpt: "Explore how robust governance frameworks enable safe, sustainable digital innovation in healthcare settings.",
     readTime: "5 min read",
+    slug: "governance-foundation-digital-transformation",
   },
   {
     title: "Co-Designing with Patients: Beyond Tickbox Inclusion",
     excerpt: "Discover authentic patient co-production methods that drive meaningful, accessible digital health solutions.",
     readTime: "7 min read",
+    slug: "co-designing-patients-beyond-tickbox",
   },
   {
     title: "From Data to Decisions: The Role of Clinical Intelligence",
     excerpt: "Understanding how clinical data transforms into actionable insights while maintaining safety and privacy standards.",
     readTime: "6 min read",
+    slug: "data-to-decisions-clinical-intelligence",
   },
 ];
 
@@ -61,33 +64,35 @@ export function Insights() {
               animate={inView ? { opacity: 1, y: 0 } : {}}
               transition={{ duration: 0.5, delay: index * 0.1 }}
             >
-              <Card
-                className="h-full flex flex-col hover-elevate active-elevate-2 transition-all duration-300 hover:shadow-xl relative overflow-hidden group"
-                data-testid={`card-insight-${index}`}
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-secondary/0 group-hover:from-primary/5 group-hover:to-secondary/5 transition-all duration-300 pointer-events-none" />
-                <CardHeader className="relative">
-                  <CardTitle className="text-xl leading-tight">
-                    {insight.title}
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    {insight.readTime}
-                  </p>
-                </CardHeader>
-                <CardContent className="flex-1 flex flex-col relative">
-                  <p className="text-muted-foreground mb-6 flex-1">
-                    {insight.excerpt}
-                  </p>
-                  <Button
-                    variant="ghost"
-                    className="w-fit group/btn"
-                    data-testid={`button-read-insight-${index}`}
-                  >
-                    Read Article
-                    <ArrowRight className="ml-2 w-4 h-4 transition-transform group-hover/btn:translate-x-1" />
-                  </Button>
-                </CardContent>
-              </Card>
+              <a href={`/insights/${insight.slug}`} className="block h-full">
+                <Card
+                  className="h-full flex flex-col hover-elevate active-elevate-2 transition-all duration-300 hover:shadow-xl relative overflow-hidden group cursor-pointer"
+                  data-testid={`card-insight-${index}`}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-br from-primary/0 to-secondary/0 group-hover:from-primary/5 group-hover:to-secondary/5 transition-all duration-300 pointer-events-none" />
+                  <CardHeader className="relative">
+                    <CardTitle className="text-xl leading-tight">
+                      {insight.title}
+                    </CardTitle>
+                    <p className="text-sm text-muted-foreground mt-2">
+                      {insight.readTime}
+                    </p>
+                  </CardHeader>
+                  <CardContent className="flex-1 flex flex-col relative">
+                    <p className="text-muted-foreground mb-6 flex-1">
+                      {insight.excerpt}
+                    </p>
+                    <Button
+                      variant="ghost"
+                      className="w-fit group/btn pointer-events-none"
+                      data-testid={`button-read-insight-${index}`}
+                    >
+                      Read Article
+                      <ArrowRight className="ml-2 w-4 h-4 transition-transform group-hover/btn:translate-x-1" />
+                    </Button>
+                  </CardContent>
+                </Card>
+              </a>
             </motion.div>
           ))}
         </div>

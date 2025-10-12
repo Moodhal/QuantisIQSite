@@ -51,27 +51,32 @@ export function About() {
               className="text-lg text-muted-foreground mb-8 leading-relaxed"
               data-testid="text-about-description"
             >
-              QuantisIQ is led by clinicians and digital health experts who unite governance with agile change. We help practices and systems deliver safe, inclusive innovation.
+              QuantisIQ is a clinician-led digital health consultancy transforming how NHS organisations embed digital change safely. We unite governance, innovation, and patient inclusion — helping systems move faster without compromising safety. Our team includes GPs, CSOs, and digital specialists who've delivered transformation programmes across primary care, supporting DCB0160 compliance, workflow redesign, and inclusive digital access.
             </p>
 
-            <div className="flex gap-8 mt-10">
-              {icons.map((item, index) => (
-                <motion.div
-                  key={item.label}
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={inView ? { opacity: 1, scale: 1 } : {}}
-                  transition={{ duration: 0.5, delay: 0.3 + index * 0.15 }}
-                  className="flex flex-col items-center gap-2"
-                  data-testid={`icon-${item.label.toLowerCase()}`}
-                >
-                  <div className={`p-3 rounded-lg bg-accent ${item.color}`}>
-                    <item.Icon className="w-6 h-6" />
-                  </div>
-                  <span className="text-sm font-medium text-foreground">
-                    {item.label}
-                  </span>
-                </motion.div>
-              ))}
+            <div className="mt-10">
+              <h3 className="text-sm font-semibold text-muted-foreground mb-4 tracking-wide">
+                CORE VALUES
+              </h3>
+              <div className="flex gap-8">
+                {icons.map((item, index) => (
+                  <motion.div
+                    key={item.label}
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={inView ? { opacity: 1, scale: 1 } : {}}
+                    transition={{ duration: 0.5, delay: 0.3 + index * 0.15 }}
+                    className="flex flex-col items-center gap-2"
+                    data-testid={`icon-${item.label.toLowerCase()}`}
+                  >
+                    <div className={`p-3 rounded-lg bg-accent ${item.color}`}>
+                      <item.Icon className="w-6 h-6" />
+                    </div>
+                    <span className="text-sm font-medium text-foreground">
+                      {item.label}
+                    </span>
+                  </motion.div>
+                ))}
+              </div>
             </div>
           </motion.div>
 

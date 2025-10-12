@@ -1,26 +1,40 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { useInView } from "react-intersection-observer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Shield, Brain, ClipboardCheck, Zap, FileCheck, BarChart3, Users, Globe, GraduationCap } from "lucide-react";
 
-const services = [
+interface Service {
+  icon: any;
+  title: string;
+  description: string;
+  modalDescription: string;
+  row: number;
+}
+
+const services: Service[] = [
   // Row 1 — Governance & Safety
   {
     icon: Shield,
     title: "Governance & Clinical Safety",
     description: "DCB0160/0129 compliance, safety case authoring, and hazard log development.",
+    modalDescription: "Support from concept to sign-off — hazard workshops, DCB0160/0129 compliance, safety file authoring, and CSO accreditation. We help you build robust clinical governance frameworks that enable safe digital innovation.",
     row: 1,
   },
   {
     icon: Brain,
     title: "AI Safety & CSO Sign-off",
     description: "Independent safety assurance for AI and digital tools with CSO accreditation.",
+    modalDescription: "Independent safety assessment for AI and machine learning tools in healthcare settings. Our CSO-accredited team provides comprehensive hazard analysis, risk mitigation strategies, and formal sign-off to ensure your AI deployment meets NHS safety standards.",
     row: 1,
   },
   {
     icon: ClipboardCheck,
     title: "Clinical Governance Audits",
     description: "SOP, policy, and quality system reviews for continuous improvement.",
+    modalDescription: "Comprehensive audits of your clinical governance systems, SOPs, and quality frameworks. We identify gaps, recommend improvements, and help you maintain continuous compliance with evolving NHS standards and best practices.",
     row: 1,
   },
   // Row 2 — Transformation & Systems Design
@@ -28,18 +42,21 @@ const services = [
     icon: Zap,
     title: "Digital Transformation Design",
     description: "Agile pathway mapping, automation integration, and workflow redesign.",
+    modalDescription: "End-to-end digital transformation planning that balances innovation with safety. We map clinical pathways, identify automation opportunities, redesign workflows, and ensure your transformation delivers measurable improvements in patient care and staff efficiency.",
     row: 2,
   },
   {
     icon: FileCheck,
     title: "DTAC & DPIA Support",
     description: "End-to-end support for NHS digital compliance frameworks.",
+    modalDescription: "Complete support for Digital Technology Assessment Criteria (DTAC) and Data Protection Impact Assessments (DPIA). We guide you through evidence collection, risk assessment, and compliance documentation to meet NHS digital standards.",
     row: 2,
   },
   {
     icon: BarChart3,
     title: "Data & Performance Dashboards",
     description: "Bespoke analytics tools to track safety, efficiency, and patient engagement.",
+    modalDescription: "Custom-built analytics dashboards that track what matters most — from clinical safety metrics and governance compliance to patient engagement and operational efficiency. Real-time insights that drive better decision-making and continuous improvement.",
     row: 2,
   },
   // Row 3 — Inclusion & Engagement
@@ -47,23 +64,27 @@ const services = [
     icon: Users,
     title: "Patient Co-Production & Digital Inclusion",
     description: "PPG engagement, accessibility audits, and co-design with patients.",
+    modalDescription: "Authentic patient involvement in digital health design. We facilitate PPG engagement, conduct accessibility audits, and lead co-production workshops to ensure your digital services work for all patients, especially those at risk of digital exclusion.",
     row: 3,
   },
   {
     icon: Globe,
     title: "Practice Website & Access Audit",
     description: "Full UX and accessibility review to improve patient access and communication.",
+    modalDescription: "Comprehensive review of your practice website and digital access channels. We assess UX, accessibility compliance, and patient journey optimization to ensure every patient can easily access information and services online.",
     row: 3,
   },
   {
     icon: GraduationCap,
     title: "Workforce & Skills Mapping",
     description: "Identifying digital capability gaps and creating tailored training plans.",
+    modalDescription: "Strategic assessment of your team's digital capabilities and training needs. We map current skills, identify gaps, and create tailored development plans to ensure your workforce is ready for digital transformation and ongoing innovation.",
     row: 3,
   },
 ];
 
 export function Services() {
+  const [selectedService, setSelectedService] = useState<Service | null>(null);
   const { ref, inView } = useInView({
     triggerOnce: true,
     threshold: 0.1,
@@ -110,6 +131,15 @@ export function Services() {
                 <Card
                   className="h-full hover-elevate active-elevate-2 transition-all duration-300 hover:shadow-[0_8px_30px_rgb(99,102,241,0.15)] hover:scale-[1.02] group cursor-pointer border-primary/10"
                   data-testid={`card-service-${service.title.toLowerCase().replace(/\s+/g, '-')}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedService(service)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedService(service);
+                    }
+                  }}
                 >
                   <CardHeader className="text-center">
                     <div className="mb-4 p-4 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-secondary/20 w-fit mx-auto group-hover:from-primary/30 group-hover:via-primary/20 group-hover:to-secondary/30 transition-all duration-300">
@@ -149,6 +179,15 @@ export function Services() {
                 <Card
                   className="h-full hover-elevate active-elevate-2 transition-all duration-300 hover:shadow-[0_8px_30px_rgb(6,182,212,0.15)] hover:scale-[1.02] group cursor-pointer border-secondary/10"
                   data-testid={`card-service-${service.title.toLowerCase().replace(/\s+/g, '-')}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedService(service)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedService(service);
+                    }
+                  }}
                 >
                   <CardHeader className="text-center">
                     <div className="mb-4 p-4 rounded-xl bg-gradient-to-br from-secondary/20 via-secondary/10 to-primary/20 w-fit mx-auto group-hover:from-secondary/30 group-hover:via-secondary/20 group-hover:to-primary/30 transition-all duration-300">
@@ -188,6 +227,15 @@ export function Services() {
                 <Card
                   className="h-full hover-elevate active-elevate-2 transition-all duration-300 hover:shadow-[0_8px_30px_rgba(99,102,241,0.1)] hover:scale-[1.02] group cursor-pointer border-muted"
                   data-testid={`card-service-${service.title.toLowerCase().replace(/\s+/g, '-')}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedService(service)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedService(service);
+                    }
+                  }}
                 >
                   <CardHeader className="text-center">
                     <div className="mb-4 p-4 rounded-xl bg-gradient-to-br from-primary/15 via-secondary/10 to-primary/15 w-fit mx-auto group-hover:from-primary/25 group-hover:via-secondary/20 group-hover:to-primary/25 transition-all duration-300">
@@ -220,6 +268,43 @@ export function Services() {
           </p>
         </motion.div>
       </div>
+
+      {/* Service Details Modal */}
+      <Dialog open={!!selectedService} onOpenChange={(open) => !open && setSelectedService(null)}>
+        <DialogContent className="sm:max-w-[600px]" data-testid="dialog-service-details">
+          {selectedService && (
+            <>
+              <DialogHeader>
+                <div className="mb-4 p-4 rounded-xl bg-gradient-to-br from-primary/20 via-primary/10 to-secondary/20 w-fit">
+                  <selectedService.icon className="w-8 h-8 text-primary" />
+                </div>
+                <DialogTitle className="text-2xl" data-testid="text-modal-service-title">
+                  {selectedService.title}
+                </DialogTitle>
+                <DialogDescription className="text-base leading-relaxed pt-4" data-testid="text-modal-service-description">
+                  {selectedService.modalDescription}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex gap-3 pt-4">
+                <Button
+                  asChild
+                  className="flex-1 bg-gradient-to-r from-primary to-secondary text-white border-transparent hover:opacity-90"
+                  data-testid="button-modal-learn-more"
+                >
+                  <a href="#contact">Learn More</a>
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setSelectedService(null)}
+                  data-testid="button-modal-close"
+                >
+                  Close
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
