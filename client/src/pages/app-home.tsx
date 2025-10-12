@@ -159,6 +159,7 @@ export default function AppHome() {
                 key={connector.id}
                 onClick={() => setLocation('/app/admin/connectors')}
                 className="hover-elevate"
+                data-testid={`connector-${connector.id}`}
               >
                 <Badge
                   variant={connector.status === 'connected' ? 'default' : 'outline'}
@@ -202,7 +203,7 @@ export default function AppHome() {
                   subtext="Top risks listed in governance"
                   sparkline={highRisksSparkline}
                   rag={calculateRAG(5, { red: 5, amber: 3 })}
-                  href="/app/governance/csrms?risk=high&sort=desc"
+                  href="/app/governance?filter=high-risks"
                   icon={<AlertCircle className="h-4 w-4" />}
                   testId="card-high-risks"
                 />
@@ -223,7 +224,7 @@ export default function AppHome() {
                   subtext="1 High • 2 Medium"
                   sparkline={incidentsSparkline}
                   rag={calculateRAG(1, { red: 2, amber: 1 })}
-                  href="/app/governance/incidents?period=last30d"
+                  href="/app/governance?filter=incidents"
                   icon={<AlertCircle className="h-4 w-4" />}
                   testId="card-incidents"
                 />
@@ -258,7 +259,7 @@ export default function AppHome() {
                   subtext="Avg score: 14.2/25"
                   sparkline={highRisksSparkline}
                   rag="amber"
-                  href="/app/governance/csrms?sort=residual_desc"
+                  href="/app/governance?filter=top-risks"
                   icon={<AlertCircle className="h-4 w-4" />}
                   testId="card-top-risks"
                 />
@@ -304,7 +305,7 @@ export default function AppHome() {
                   subtext="Overdue governance items"
                   sparkline={sitesSparkline}
                   rag={calculateRAG(2, { red: 3, amber: 2 })}
-                  href="/app/dashboards/sites?filter=attention"
+                  href="/app/dashboards?filter=attention"
                   icon={<Building2 className="h-4 w-4" />}
                   testId="card-sites-attention"
                 />
@@ -313,7 +314,7 @@ export default function AppHome() {
                   tooltip="Recent changes across programmes and templates"
                   metric="10"
                   subtext="Last 7 days"
-                  href="/app/content/change-log"
+                  href="/app/content?view=change-log"
                   icon={<GitBranch className="h-4 w-4" />}
                   testId="card-releases"
                 />
@@ -342,7 +343,11 @@ export default function AppHome() {
                   <span className="text-muted-foreground">Next decision due:</span>{' '}
                   <span className="font-medium">15 Oct 2025</span>
                 </div>
-                <Button onClick={() => setLocation('/app/deep-dive')} size="sm">
+                <Button 
+                  onClick={() => setLocation('/app/deep-dive')} 
+                  size="sm"
+                  data-testid="button-open-deep-dive"
+                >
                   Open Deep Dive →
                 </Button>
               </div>
@@ -359,7 +364,7 @@ export default function AppHome() {
               sparkline={digitalAccessSparkline}
               badge="GPAD"
               rag="green"
-              href="/app/dashboards/overview#digital-access"
+              href="/app/dashboards?view=digital-access"
               icon={<Globe className="h-4 w-4" />}
               testId="card-digital-access"
             />
@@ -372,7 +377,7 @@ export default function AppHome() {
               sparkline={nhsAppSparkline}
               badge="Connected"
               rag="amber"
-              href="/app/dashboards/overview#nhs-app"
+              href="/app/dashboards?view=nhs-app"
               icon={<Smartphone className="h-4 w-4" />}
               testId="card-nhs-app"
             />
@@ -394,7 +399,7 @@ export default function AppHome() {
               metric="AA"
               subtext="0 broken links • 2 contrast issues"
               rag="green"
-              href="/app/content/website-audit"
+              href="/app/content?view=website-audit"
               icon={<FileCheck className="h-4 w-4" />}
               testId="card-website-audit"
             />
@@ -416,33 +421,37 @@ export default function AppHome() {
               <h3 className="text-sm font-semibold mb-4">Quick Actions</h3>
               <div className="space-y-3">
                 <Button
-                  onClick={() => setLocation('/app/governance/hazard-workshop/start')}
+                  onClick={() => setLocation('/app/governance?action=hazard-workshop')}
                   className="w-full justify-start"
                   variant="outline"
                   size="sm"
+                  data-testid="button-start-hazard-workshop"
                 >
                   <Zap className="h-4 w-4 mr-2" />
                   Start Hazard Workshop
                 </Button>
                 <Button
-                  onClick={() => setLocation('/app/governance/csrms?status=in_review')}
+                  onClick={() => setLocation('/app/governance?action=review-csrms')}
                   className="w-full justify-start"
                   variant="outline"
                   size="sm"
+                  data-testid="button-review-csrms"
                 >
                   <PlayCircle className="h-4 w-4 mr-2" />
                   Review Pending CSRMs
                 </Button>
                 <div className="pt-2 border-t space-y-2">
                   <button
-                    onClick={() => setLocation('/app/programmes/new')}
+                    onClick={() => setLocation('/app/programmes?action=new')}
                     className="text-xs text-muted-foreground hover:text-foreground transition-colors block w-full text-left"
+                    data-testid="link-add-programme"
                   >
                     → Add Programme
                   </button>
                   <button
-                    onClick={() => setLocation('/app/content/campaigns/new')}
+                    onClick={() => setLocation('/app/content?action=new-campaign')}
                     className="text-xs text-muted-foreground hover:text-foreground transition-colors block w-full text-left"
+                    data-testid="link-create-campaign"
                   >
                     → Create Campaign
                   </button>

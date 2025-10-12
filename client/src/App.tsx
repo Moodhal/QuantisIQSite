@@ -30,12 +30,16 @@ function Router() {
       <Route path="/reset-password" component={ResetPasswordPage} />
       <Route path="/app/home" component={AppHome} />
       <Route path="/app/needs-attention" component={NeedsAttention} />
-      <Route path="/app/governance/:path*" component={Governance} />
-      <Route path="/app/dashboards/:path*" component={Dashboards} />
+      <Route path="/app/governance/:rest*" component={Governance} />
+      <Route path="/app/governance" component={Governance} />
+      <Route path="/app/dashboards/:rest*" component={Dashboards} />
+      <Route path="/app/dashboards" component={Dashboards} />
       <Route path="/app/deep-dive" component={DeepDive} />
-      <Route path="/app/content/:path*" component={ContentManagement} />
+      <Route path="/app/content/:rest*" component={ContentManagement} />
+      <Route path="/app/content" component={ContentManagement} />
       <Route path="/app/admin/connectors" component={Connectors} />
-      <Route path="/app/programmes/:path*" component={Programmes} />
+      <Route path="/app/programmes/:rest*" component={Programmes} />
+      <Route path="/app/programmes" component={Programmes} />
       <Route component={NotFound} />
     </Switch>
   );
