@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
-import logoPath from "@assets/ChatGPT_Image_Oct_11__2025__12_33_13_AM-removebg-preview_1760221527746.png";
+import darkLogoPath from "@assets/ChatGPT_Image_Oct_11__2025__12_33_13_AM-removebg-preview_1760221527746.png";
+import whiteLogoPath from "@assets/ChatGPT_Image_Oct_12__2025__01_06_02_AM-removebg-preview_1760228568856.png";
 
 interface HeaderProps {
   scrolled: boolean;
@@ -25,14 +26,22 @@ export function Header({ scrolled }: HeaderProps) {
     >
       <div className="max-w-[1400px] mx-auto px-6 py-4">
         <div className="flex items-center justify-between">
-          <a href="#" className="flex items-center" data-testid="link-logo">
+          <a href="#" className="flex items-center relative" data-testid="link-logo">
             <img
-              src={logoPath}
+              src={whiteLogoPath}
               alt="QuantisIQ"
-              className={`h-12 w-auto transition-all duration-200 ${
-                scrolled ? "" : "brightness-0 invert"
+              className={`h-12 w-auto transition-opacity duration-200 ${
+                scrolled ? "opacity-0" : "opacity-100"
               }`}
-              data-testid="img-logo"
+              data-testid="img-logo-white"
+            />
+            <img
+              src={darkLogoPath}
+              alt="QuantisIQ"
+              className={`h-12 w-auto absolute top-0 left-0 transition-opacity duration-200 ${
+                scrolled ? "opacity-100" : "opacity-0"
+              }`}
+              data-testid="img-logo-dark"
             />
           </a>
 
