@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 import PlatformPage from "@/pages/platform";
+import GPPathfinderClinics from "@/pages/gp-pathfinder-clinics";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -12,6 +13,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/platform" component={PlatformPage} />
+      <Route path="/experience/gp-pathfinder-clinics" component={GPPathfinderClinics} />
       <Route component={NotFound} />
     </Switch>
   );

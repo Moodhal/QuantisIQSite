@@ -10,7 +10,7 @@ export function Header({ scrolled }: HeaderProps) {
   const navItems = [
     { label: "About", href: "#about" },
     { label: "Services", href: "#services" },
-    { label: "Case Studies", href: "#case-studies" },
+    { label: "Our Experience", href: "#our-experience" },
     { label: "Insights", href: "#insights" },
     { label: "Contact", href: "#contact" },
   ];
