@@ -1,0 +1,34 @@
+Add a new homepage section below “Our Services” titled “The QuantisIQ Platform”.
+
+LAYOUT:
+- Two-column responsive layout (image left, text right on desktop; stacked on mobile).
+- Left: placeholder image representing the QuantisIQ dashboard interface.
+  - Use soft indigo→cyan colour blocks, cards, and chart placeholders to simulate data panels.
+  - Label the image “QuantisIQ Platform — Dashboard Preview (Placeholder)”.
+- Right: descriptive content with headline, text, and feature list.
+
+CONTENT:
+Headline: “Your Practice Intelligence Platform”
+Paragraph:
+"QuantisIQ unites governance, insight, and transformation in one secure platform. From DCB0160 safety files to live performance dashboards, everything you need to manage digital change safely is connected and measurable."
+
+Include these platform highlights as bullet points:
+- Live dashboards for safety, access, and patient engagement.
+- Automated reminders for safety file reviews and governance deadlines.
+- Role-based user access for GPs, pharmacists, CSOs, and admin teams.
+- Auto-tracked hazard log and CSRM updates with version history.
+- Governance timeline view showing each product’s stage from workshop to sign-off.
+- Integration-ready with EMIS, Accurx, Anima, and other NHS digital tools.
+- Audit and documentation repository with export to PDF/Excel.
+- AI Governance module (coming soon) to manage and sign off AI-driven tools.
+- Digital inclusion metrics: NHS App uptake, PPG engagement, accessibility flags.
+
+DESIGN & INTERACTION:
+- Section background: soft gradient (off-white → pale cyan).
+- Subtle animated glow around the dashboard placeholder image.
+- Fade-up animation as the section scrolls into view.
+- CTA button: “Explore Platform Features” linking to /platform (placeholder route for now).
+- Keep max width 1100px and match typography from other sections.
+
+GOAL:
+Add a visually engaging section to the landing page that introduces the QuantisIQ Platform — positioning it as the digital intelligence layer behind the consultancy.
