@@ -4,6 +4,28 @@
 A premium one-page marketing website for QuantisIQ, a digital health transformation and governance consultancy. The site features Apple-inspired design with calm gradients, balanced spacing, smooth animations, and comprehensive information about their services.
 
 ## Recent Changes
+- **October 12, 2025**: Interactive homepage enhancements for NHS/PCN audiences
+  - **About Section Updates**:
+    - Replaced paragraph with clinician-led messaging emphasizing clinical safety expertise
+    - Relabeled icons from "Safety / Transformation / Inclusion" to "Core Values"
+  - **Services Section Interactivity**:
+    - Made all 9 service cards clickable with modal dialogs
+    - Modals display detailed service descriptions with "What We Do", "Why It Matters", and "Deliverables" sections
+    - Added "Book Consultation" CTA in each modal linking to contact section
+    - Implemented full keyboard accessibility (Enter/Space keys) with ARIA roles and tab navigation
+  - **Insights Section Navigation**:
+    - Article cards now link to individual article pages at /insights/:slug
+    - Created placeholder article page template with brand-consistent layout
+    - Added "Return to Homepage" navigation on article pages
+  - **Governance Flow Tooltips**:
+    - Enhanced tooltips with detailed, platform-specific descriptions
+    - Tooltips reference QuantisIQ platform features (toolkit, dashboard, automated reminders)
+    - Tooltips for all 6 steps: Hazard Log, Safety Case, DPIA, DTAC, Deployment, Audit & Review
+  - **Accessibility & Testing**:
+    - All interactive elements support keyboard navigation
+    - Comprehensive end-to-end testing completed for mouse, keyboard, and mobile interactions
+    - Verified responsive design across desktop, tablet, and mobile viewports
+
 - **October 12, 2025**: Our Experience section transformation
   - Renamed "Case Studies" to "Our Experience" throughout the site
   - Replaced placeholder cards with single GP Pathfinder Clinics case study
@@ -51,18 +73,19 @@ A premium one-page marketing website for QuantisIQ, a digital health transformat
 **Homepage Sections:**
 1. **Header**: Sticky navigation with dual-logo system (white/dark), gradient underline hover effects
 2. **Hero**: Full-width gradient background with animated light-beam motif
-3. **About**: Two-column layout with animated Safety/Transformation/Inclusion icons
-4. **Services**: 9-card grid (3x3) organized by themes with hover expansion and gradient overlays
+3. **About**: Two-column layout with "Core Values" heading and clinician-led messaging
+4. **Services**: 9 interactive cards with modal dialogs showing detailed service info and CTAs (keyboard accessible)
 5. **Platform**: Two-column layout with CSS dashboard preview and 9 platform highlights
 6. **Our Experience**: Single case study card (GP Pathfinder Clinics) with Read More CTA
-7. **Insights**: Thought leadership articles with gradient glow on hover
-8. **Governance Flow**: Interactive timeline with 6 nodes and tooltips
+7. **Insights**: Clickable article cards linking to individual article pages
+8. **Governance Flow**: Interactive timeline with 6 nodes and platform-specific tooltips
 9. **Contact**: Form with email validation and consultation booking
 10. **Footer**: Gradient divider with centered logo and social links
 
 **Standalone Pages:**
 - **/platform**: Placeholder page for platform features (coming soon message)
 - **/experience/gp-pathfinder-clinics**: Detailed case study page with hero, summary panel, challenge/approach/results sections, visual placeholder, and CTA footer
+- **/insights/:slug**: Individual article pages with brand-consistent layout and "Return to Homepage" navigation
 
 ### Backend (Express + TypeScript)
 - **Contact Form API**: `/api/contact` endpoint for consultation requests
