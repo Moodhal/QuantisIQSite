@@ -4,6 +4,20 @@
 A premium one-page marketing website for QuantisIQ, a digital health transformation and governance consultancy. The site features Apple-inspired design with calm gradients, balanced spacing, smooth animations, and comprehensive information about their services.
 
 ## Recent Changes
+- **October 12, 2025**: Our Experience section transformation
+  - Renamed "Case Studies" to "Our Experience" throughout the site
+  - Replaced placeholder cards with single GP Pathfinder Clinics case study
+  - Created detailed case study page at /experience/gp-pathfinder-clinics with:
+    - Gradient hero section with project title
+    - Summary panel (sector, location, timeline, scope)
+    - Challenge, Approach, and Results sections with bullet points
+    - Visual dashboard prototype placeholder
+    - CTA footer linking back to contact section
+  - Updated navigation header to reflect new section name
+  - Added portfolio expansion message for future case studies
+  - Implemented Platform section with dashboard preview and feature highlights
+  - Added /platform placeholder page for future development
+
 - **October 11, 2025**: Initial implementation
   - Configured brand design system (Indigo #3E4DE5, Cyan #00C6C6, Off-white #F9FAFB, Charcoal #222222)
   - Built all landing page sections with Framer Motion animations
@@ -34,15 +48,21 @@ A premium one-page marketing website for QuantisIQ, a digital health transformat
 - **Max Width**: 1100px for centered content sections
 
 ### Pages & Components
-1. **Header**: Sticky navigation with gradient underline hover effects
+**Homepage Sections:**
+1. **Header**: Sticky navigation with dual-logo system (white/dark), gradient underline hover effects
 2. **Hero**: Full-width gradient background with animated light-beam motif
 3. **About**: Two-column layout with animated Safety/Transformation/Inclusion icons
-4. **Services**: 6-card grid with hover expansion and gradient overlays
-5. **Case Studies**: 3-card showcase with NHS examples
-6. **Insights**: Thought leadership articles with gradient glow on hover
-7. **Governance Flow**: Interactive timeline with 6 nodes and tooltips
-8. **Contact**: Form with email validation and consultation booking
-9. **Footer**: Gradient divider with centered logo and social links
+4. **Services**: 9-card grid (3x3) organized by themes with hover expansion and gradient overlays
+5. **Platform**: Two-column layout with CSS dashboard preview and 9 platform highlights
+6. **Our Experience**: Single case study card (GP Pathfinder Clinics) with Read More CTA
+7. **Insights**: Thought leadership articles with gradient glow on hover
+8. **Governance Flow**: Interactive timeline with 6 nodes and tooltips
+9. **Contact**: Form with email validation and consultation booking
+10. **Footer**: Gradient divider with centered logo and social links
+
+**Standalone Pages:**
+- **/platform**: Placeholder page for platform features (coming soon message)
+- **/experience/gp-pathfinder-clinics**: Detailed case study page with hero, summary panel, challenge/approach/results sections, visual placeholder, and CTA footer
 
 ### Backend (Express + TypeScript)
 - **Contact Form API**: `/api/contact` endpoint for consultation requests
