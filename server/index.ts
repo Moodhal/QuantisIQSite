@@ -1,10 +1,38 @@
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
+import { pool } from "./db";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+
+// Session configuration
+const PgSession = connectPgSimple(session);
+const SESSION_SECRET = process.env.SESSION_SECRET || "quantisiq-dev-session-secret-change-in-production";
+const IS_PROD = process.env.APP_ENV === "prod" || process.env.NODE_ENV === "production";
+
+app.use(
+  session({
+    store: new PgSession({
+      pool,
+      tableName: "session",
+      createTableIfMissing: true,
+    }),
+    secret: SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      httpOnly: true,
+      secure: IS_PROD, // true in production, false in dev
+      sameSite: "lax",
+    },
+    name: "qiq_session",
+  })
+);
 
 app.use((req, res, next) => {
   const start = Date.now();
