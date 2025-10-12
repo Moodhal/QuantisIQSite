@@ -1,0 +1,60 @@
+Add a new “Frequently Asked Questions” section to the homepage, positioned ABOVE the Contact section and linkable from the header as “FAQ”.
+
+GOALS
+- Reduce inbound friction by answering common PCN/ICS questions.
+- Keep brand styling consistent (Indigo→Cyan accents, Inter font, rounded corners, soft shadows).
+- Be fully accessible (keyboard navigable, ARIA roles) and mobile-friendly.
+- Add JSON-LD FAQPage structured data for SEO.
+
+LAYOUT & INTERACTION
+- Section id="faq" with max-width 1100px, centered.
+- H2: “Frequently Asked Questions”
+- Subtitle: “Quick answers for NHS teams evaluating QuantisIQ.”
+- Use an accordion (only one item open at a time on desktop; multiple allowed on mobile).
+- Each item: large clickable header row, chevron icon rotates on open, smooth 200–250ms expand/collapse.
+- Deep-linkable items: when a hash like #faq-dcb0160 is present, auto-open that item on load and scroll into view.
+- Add a small search filter above the accordion (client-side) to live-filter questions by text.
+- At the bottom: a compact CTA panel:
+  “Still have questions? We’re happy to help.” → Button “Contact Us” anchors to the Contact section.
+
+BRAND STYLING
+- Headers: charcoal #222; answers: #444.
+- Accent line/chevron on open uses the brand gradient.
+- Cards have 12px radius and subtle shadow; hover states for headers.
+
+CONTENT (use exactly this wording, but format nicely)
+1) Do you provide CSO sign-off?
+“Yes. We author the safety case, maintain the safety file and CSRMs, run hazard workshops, and provide CSO approval under our clinical governance framework and indemnity.”
+
+2) How do you cover DCB0129 and DCB0160 together?
+“Supplier evidence (0129) is mapped; deploying-organisation governance (0160) is led with your MDT. Gaps are logged with owners and a review cadence.”
+
+3) What triggers a safety file refresh?
+“Product updates, scope changes, new integrations, incidents/learning, or the annual review—whichever occurs first.”
+
+4) Are you vendor-agnostic?
+“Yes. We compare options transparently (Anima, Accurx, Rapid Health, etc.). We accept no referral fees.”
+
+5) How long does a typical PCN engagement take?
+“Discovery 2–3 weeks; governance build 3–6 weeks; go-live & training 1–2 weeks; then quarterly reviews.”
+
+6) What does the QuantisIQ platform track?
+“Hazard log, CSRMs, action owners, review dates, audit trails, DTAC/DPIA evidence, inclusion metrics, and access dashboards.”
+
+7) Data security and hosting?
+“UK/EU hosting, encryption in transit/at rest, role-based access, backups. DPIA templates and evidence management provided.”
+
+8) How do you handle DTAC and DPIA evidence?
+“We prepare and maintain the evidence portfolio, align supplier 0129 artefacts, complete DPIA with mitigations, and manage version control.”
+
+9) Do you work with single practices, PCNs, or Trusts?
+“All three. Packages scale from single-site to multi-site PCNs and federations.”
+
+10) Pricing?
+“Fixed-scope packages with optional retainer for ongoing governance; platform subscription per PCN/site.”
+
+IMPLEMENTATION NOTES
+- Give each item a stable id and data-testid, e.g., faq-cso-signoff, faq-dcb0160, faq-refresh, etc.
+- Add JSON-LD <script type="application/ld+json"> using FAQPage with the same Q&A pairs.
+- Ensure keyboard controls: Enter/Space toggles; focus ring visible.
+- Preserve state on back/forward navigation.
