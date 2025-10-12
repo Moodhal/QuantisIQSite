@@ -37,15 +37,28 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
 - **API**: Express.js with TypeScript for backend services.
 - **Contact Form API**: `/api/contact` endpoint for consultation requests.
 - **Platform API (MVP)**:
-    - `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` for JWT-based authentication.
+    - **Authentication Endpoints**: 
+        - `POST /api/auth/register` - User registration with email verification
+        - `POST /api/auth/login` - Login with rate limiting and account lockout
+        - `POST /api/auth/logout` - Session destruction
+        - `GET /api/auth/me` - Current user from session
+        - `POST /api/auth/forgot-password` - Password reset request
+        - `POST /api/auth/reset-password` - Password reset with token
+        - `GET /api/auth/verify` - Email verification
     - Protected endpoints for `/api/programmes`, `/api/hazards`, `/api/vendors`, `/api/sites` with multi-tenant data isolation and role-based access control (ORG_ADMIN, CSO, GOV_LEAD, SERVICE_MANAGER, VIEWER, AUDITOR).
-- **Data Modeling**: Comprehensive data model including Organizations, Sites, Users, Programmes (Cervical Screening, Childhood Immunisations), Governance (Hazards, CSRMs, Safety Files, DPIAs, DTAC), Deep Dive (Vendor evaluations), and Content (Templates).
-- **Security**: JWT-based authentication with bcrypt hashing, secure token management, protected API routes with auth middleware, and multi-tenant isolation enforced at the storage layer.
+- **Data Modeling**: Comprehensive data model including Organizations, Sites, Users (with auth fields: passwordHash, emailVerifiedAt, failedLoginAttempts, lockedUntil), Auth Tokens (for verification/reset), Programmes (Cervical Screening, Childhood Immunisations), Governance (Hazards, CSRMs, Safety Files, DPIAs, DTAC), Deep Dive (Vendor evaluations), and Content (Templates).
+- **Security**: 
+    - **Session-based authentication** with HttpOnly cookies (express-session + connect-pg-simple)
+    - **bcrypt cost 12** for password hashing with constant-time comparison
+    - **Rate limiting**: 5 login attempts per minute per IP
+    - **Account lockout**: 10 failed attempts locks account for 15 minutes
+    - **Token security**: Email verification tokens (7 days), password reset tokens (1 hour)
+    - Protected API routes with auth middleware and multi-tenant isolation
 - **Validation**: Zod schemas for request validation.
 - **Error Handling**: Comprehensive error handling with user-friendly messages.
 
 ### System Design Choices
-- **Authentication System**: JWT-based with bcrypt password hashing, login/logout endpoints, and secure token management.
+- **Authentication System**: Enterprise-grade session-based auth with HttpOnly cookies, bcrypt cost 12, rate limiting (5/min), account lockout (10 attempts = 15 min), email verification, and password reset flows. Dev-friendly with verifyUrl/resetUrl in development mode.
 - **Multi-tenancy**: Designed to support multiple organizations with data isolation at the storage layer.
 - **Dashboard**: Role-aware metrics cards (Sites, Programmes, Hazards, Vendors), DCB0160 compliance tracking, quick actions panel for governance workflows, and real-time data from the seeded database.
 - **Content Structure**: Homepage sections include Header, Hero, About, Services, Platform, Our Experience, Insights, Governance Flow, FAQ, Contact, and Footer. Standalone pages for Login, Platform overview, Case Studies, and Insights articles.
