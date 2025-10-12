@@ -190,7 +190,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Forgot password
-  app.post("/api/auth/forgot", async (req, res) => {
+  app.post("/api/auth/forgot-password", async (req, res) => {
     try {
       const validation = forgotPasswordSchema.safeParse(req.body);
       if (!validation.success) {
@@ -238,7 +238,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Reset password
-  app.post("/api/auth/reset", async (req, res) => {
+  app.post("/api/auth/reset-password", async (req, res) => {
     try {
       const validation = resetPasswordSchema.safeParse(req.body);
       if (!validation.success) {
