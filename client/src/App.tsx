@@ -10,6 +10,13 @@ import InsightArticle from "@/pages/insight-article";
 import LoginPage from "@/pages/login";
 import ResetPasswordPage from "@/pages/reset-password";
 import AppHome from "@/pages/app-home";
+import NeedsAttention from "@/pages/needs-attention";
+import Governance from "@/pages/governance";
+import Dashboards from "@/pages/dashboards";
+import DeepDive from "@/pages/deep-dive";
+import ContentManagement from "@/pages/content-management";
+import Connectors from "@/pages/connectors";
+import Programmes from "@/pages/programmes";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -22,6 +29,13 @@ function Router() {
       <Route path="/login" component={LoginPage} />
       <Route path="/reset-password" component={ResetPasswordPage} />
       <Route path="/app/home" component={AppHome} />
+      <Route path="/app/needs-attention" component={NeedsAttention} />
+      <Route path="/app/governance/:path*" component={Governance} />
+      <Route path="/app/dashboards/:path*" component={Dashboards} />
+      <Route path="/app/deep-dive" component={DeepDive} />
+      <Route path="/app/content/:path*" component={ContentManagement} />
+      <Route path="/app/admin/connectors" component={Connectors} />
+      <Route path="/app/programmes/:path*" component={Programmes} />
       <Route component={NotFound} />
     </Switch>
   );
