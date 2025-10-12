@@ -21,6 +21,7 @@ import {
   GitBranch,
   Zap,
   PlayCircle,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import {
   generateSparkline,
@@ -123,6 +124,17 @@ export default function AppHome() {
               <p className="text-sm font-medium" data-testid="text-username">{user.name}</p>
               <p className="text-xs text-muted-foreground">{user.role.replace('_', ' ')}</p>
             </div>
+            {user.role === 'ORG_ADMIN' && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => setLocation('/app/settings')}
+                data-testid="button-settings"
+              >
+                <SettingsIcon className="h-4 w-4 mr-2" />
+                Settings
+              </Button>
+            )}
             <Button variant="outline" onClick={handleLogout} size="sm" data-testid="button-logout">
               Logout
             </Button>

@@ -17,6 +17,7 @@ import DeepDive from "@/pages/deep-dive";
 import ContentManagement from "@/pages/content-management";
 import Connectors from "@/pages/connectors";
 import Programmes from "@/pages/programmes";
+import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -40,6 +41,7 @@ function Router() {
       <Route path="/app/admin/connectors" component={Connectors} />
       <Route path="/app/programmes/:rest*" component={Programmes} />
       <Route path="/app/programmes" component={Programmes} />
+      <Route path="/app/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
   );
