@@ -15,14 +15,17 @@ export function SitesTab() {
   const [bulkOdsCodes, setBulkOdsCodes] = useState("");
   const { toast } = useToast();
 
-  const { data: sites = [], isLoading } = useQuery<Site[]>({
+  const { data: sitesResponse, isLoading } = useQuery<{ success: boolean; data: Site[] }>({
     queryKey: ["/api/sites"],
   });
+  
+  const sites = sitesResponse?.data || [];
 
   const addSiteMutation = useMutation({
     mutationFn: async (odsCode: string) => {
       const res = await apiRequest("POST", "/api/sites", { odsCode });
-      return res.json();
+      const json = await res.json();
+      return json.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sites"] });
@@ -44,7 +47,8 @@ export function SitesTab() {
   const addBulkSitesMutation = useMutation({
     mutationFn: async (odsCodes: string[]) => {
       const res = await apiRequest("POST", "/api/sites/bulk", { odsCodes });
-      return res.json();
+      const json = await res.json();
+      return json.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sites"] });
@@ -66,7 +70,8 @@ export function SitesTab() {
   const refreshOdsMutation = useMutation({
     mutationFn: async (siteId: string) => {
       const res = await apiRequest("POST", `/api/sites/${siteId}/refresh`);
-      return res.json();
+      const json = await res.json();
+      return json.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/sites"] });

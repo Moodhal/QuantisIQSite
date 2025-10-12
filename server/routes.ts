@@ -373,8 +373,324 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/sites", authMiddleware, async (req: any, res) => {
-    const sites = await storage.getAllSites(req.user.orgId);
-    res.json({ success: true, data: sites });
+    try {
+      const sites = await storage.getAllSites(req.user.orgId);
+      res.json({ success: true, data: sites });
+    } catch (error) {
+      console.error("Error fetching sites:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch sites" });
+    }
+  });
+
+  app.post("/api/sites", authMiddleware, async (req: any, res) => {
+    try {
+      const { odsCode } = req.body;
+      
+      // Validate required fields
+      if (!odsCode || typeof odsCode !== 'string' || odsCode.trim() === '') {
+        return res.status(400).json({ 
+          success: false, 
+          message: "ODS code is required and must be a non-empty string" 
+        });
+      }
+      
+      // Import ODS lookup dynamically
+      const { lookupODS } = await import("./lib/ods-lookup");
+      const odsData = await lookupODS(odsCode.trim());
+      
+      if (!odsData) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "ODS code not found" 
+        });
+      }
+      
+      const site = await storage.createSite({
+        orgId: req.user.orgId,
+        odsCode: odsData.odsCode,
+        name: odsData.name,
+        address: odsData.address,
+        postcode: odsData.postcode,
+        icbCode: odsData.icbCode,
+        pcnCode: odsData.pcnCode,
+        listSize: odsData.listSize,
+        imdDecile: odsData.imdDecile,
+      });
+      
+      res.json({ success: true, data: site });
+    } catch (error) {
+      console.error("Error creating site:", error);
+      res.status(500).json({ success: false, message: "Failed to create site" });
+    }
+  });
+
+  app.post("/api/sites/bulk", authMiddleware, async (req: any, res) => {
+    try {
+      const { odsCodes } = req.body;
+      
+      // Validate required fields
+      if (!Array.isArray(odsCodes) || odsCodes.length === 0) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "odsCodes must be a non-empty array" 
+        });
+      }
+      
+      // Validate all codes are strings
+      if (!odsCodes.every(code => typeof code === 'string' && code.trim() !== '')) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "All ODS codes must be non-empty strings" 
+        });
+      }
+      
+      const { lookupODS } = await import("./lib/ods-lookup");
+      
+      const sites = [];
+      for (const odsCode of odsCodes) {
+        const odsData = await lookupODS(odsCode.trim());
+        if (odsData) {
+          const site = await storage.createSite({
+            orgId: req.user.orgId,
+            odsCode: odsData.odsCode,
+            name: odsData.name,
+            address: odsData.address,
+            postcode: odsData.postcode,
+            icbCode: odsData.icbCode,
+            pcnCode: odsData.pcnCode,
+            listSize: odsData.listSize,
+            imdDecile: odsData.imdDecile,
+          });
+          sites.push(site);
+        }
+      }
+      
+      res.json({ success: true, data: { sites, count: sites.length } });
+    } catch (error) {
+      console.error("Error creating bulk sites:", error);
+      res.status(500).json({ success: false, message: "Failed to create sites" });
+    }
+  });
+
+  app.post("/api/sites/:id/refresh", authMiddleware, async (req: any, res) => {
+    try {
+      const site = await storage.getSiteById(req.params.id);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Site not found" 
+        });
+      }
+      
+      const { lookupODS } = await import("./lib/ods-lookup");
+      const odsData = await lookupODS(site.odsCode);
+      
+      if (!odsData) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "ODS data not found" 
+        });
+      }
+      
+      const updated = await storage.updateSite(req.params.id, {
+        name: odsData.name,
+        address: odsData.address,
+        postcode: odsData.postcode,
+        icbCode: odsData.icbCode,
+        pcnCode: odsData.pcnCode,
+        listSize: odsData.listSize,
+        imdDecile: odsData.imdDecile,
+      });
+      
+      res.json({ success: true, data: updated });
+    } catch (error) {
+      console.error("Error refreshing site:", error);
+      res.status(500).json({ success: false, message: "Failed to refresh site" });
+    }
+  });
+
+  app.delete("/api/sites/:id", authMiddleware, async (req: any, res) => {
+    try {
+      const site = await storage.getSiteById(req.params.id);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Site not found" 
+        });
+      }
+      
+      await storage.deleteSite(req.params.id);
+      res.json({ success: true, message: "Site deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting site:", error);
+      res.status(500).json({ success: false, message: "Failed to delete site" });
+    }
+  });
+
+  // Connector routes
+  app.get("/api/connectors", authMiddleware, async (req: any, res) => {
+    try {
+      const connectors = await storage.getAllConnectors(req.user.orgId);
+      res.json({ success: true, data: connectors });
+    } catch (error) {
+      console.error("Error fetching connectors:", error);
+      res.status(500).json({ success: false, message: "Failed to fetch connectors" });
+    }
+  });
+
+  app.post("/api/connectors", authMiddleware, async (req: any, res) => {
+    try {
+      const { siteId, type, mode } = req.body;
+      
+      // Validate required fields
+      if (!siteId || typeof siteId !== 'string') {
+        return res.status(400).json({ 
+          success: false, 
+          message: "siteId is required and must be a string" 
+        });
+      }
+      
+      if (!type || typeof type !== 'string') {
+        return res.status(400).json({ 
+          success: false, 
+          message: "type is required and must be a string" 
+        });
+      }
+      
+      // Verify site belongs to user's org
+      const site = await storage.getSiteById(siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Site not found" 
+        });
+      }
+      
+      const connector = await storage.createConnector({
+        siteId,
+        type,
+        mode: mode || 'OFF',
+        status: 'pending',
+      });
+      
+      res.json({ success: true, data: connector });
+    } catch (error) {
+      console.error("Error creating connector:", error);
+      res.status(500).json({ success: false, message: "Failed to create connector" });
+    }
+  });
+
+  app.patch("/api/connectors/:id", authMiddleware, async (req: any, res) => {
+    try {
+      const connector = await storage.getConnectorById(req.params.id);
+      if (!connector) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Connector not found" 
+        });
+      }
+      
+      // Verify connector's site belongs to user's org
+      const site = await storage.getSiteById(connector.siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Connector not found" 
+        });
+      }
+      
+      // Validate update fields (only allow mode, notes, data, status)
+      const allowedFields = ['mode', 'notes', 'data', 'status'];
+      const updates: any = {};
+      
+      for (const key of Object.keys(req.body)) {
+        if (allowedFields.includes(key)) {
+          updates[key] = req.body[key];
+        }
+      }
+      
+      // Validate mode if provided
+      if (updates.mode && !['ON', 'MANUAL', 'OFF'].includes(updates.mode)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "mode must be one of: ON, MANUAL, OFF" 
+        });
+      }
+      
+      const updated = await storage.updateConnector(req.params.id, updates);
+      res.json({ success: true, data: updated });
+    } catch (error) {
+      console.error("Error updating connector:", error);
+      res.status(500).json({ success: false, message: "Failed to update connector" });
+    }
+  });
+
+  app.post("/api/connectors/:id/refresh", authMiddleware, async (req: any, res) => {
+    try {
+      const connector = await storage.getConnectorById(req.params.id);
+      if (!connector) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Connector not found" 
+        });
+      }
+      
+      const site = await storage.getSiteById(connector.siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Connector not found" 
+        });
+      }
+      
+      // Import connector fetcher dynamically
+      const { refreshConnector } = await import("./lib/connector-fetchers");
+      const data = await refreshConnector(connector.type, site.odsCode, site.postcode || '');
+      
+      const updated = await storage.updateConnector(req.params.id, {
+        data,
+        lastRefreshAt: new Date(),
+        status: 'active',
+      });
+      
+      res.json({ success: true, data: updated });
+    } catch (error) {
+      console.error("Error refreshing connector:", error);
+      res.status(500).json({ success: false, message: "Failed to refresh connector" });
+    }
+  });
+
+  app.post("/api/connectors/:id/upload", authMiddleware, async (req: any, res) => {
+    try {
+      const connector = await storage.getConnectorById(req.params.id);
+      if (!connector) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Connector not found" 
+        });
+      }
+      
+      const site = await storage.getSiteById(connector.siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ 
+          success: false, 
+          message: "Connector not found" 
+        });
+      }
+      
+      // For now, just return a mock response
+      // In production, this would parse the CSV and extract the data
+      res.json({ 
+        success: true, 
+        data: {
+          preview: "CSV upload will be processed here",
+          rows: 0
+        }
+      });
+    } catch (error) {
+      console.error("Error uploading CSV:", error);
+      res.status(500).json({ success: false, message: "Failed to upload CSV" });
+    }
   });
 
   // Contact form submission endpoint

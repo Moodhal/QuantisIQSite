@@ -277,8 +277,11 @@ function ConnectorCard({ connector, type, siteId }: ConnectorCardProps) {
 }
 
 export function DataSourcesTab() {
-  const { data: sites = [] } = useQuery<any[]>({ queryKey: ["/api/sites"] });
-  const { data: connectors = [] } = useQuery<Connector[]>({ queryKey: ["/api/connectors"] });
+  const { data: sitesResponse } = useQuery<{ success: boolean; data: any[] }>({ queryKey: ["/api/sites"] });
+  const sites = sitesResponse?.data || [];
+  
+  const { data: connectorsResponse } = useQuery<{ success: boolean; data: Connector[] }>({ queryKey: ["/api/connectors"] });
+  const connectors = connectorsResponse?.data || [];
 
   const [selectedSiteId, setSelectedSiteId] = useState<string>("");
 

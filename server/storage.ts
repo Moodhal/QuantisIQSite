@@ -1,7 +1,7 @@
 import {  
   type User, type InsertUser, type ContactSubmission, type InsertContact,
   type PlatformUser, type Programme, type Hazard, type VendorEvaluation, type AuthToken,
-  users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens
+  users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens, connectors
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, isNull } from "drizzle-orm";
@@ -25,7 +25,18 @@ export interface IStorage {
   getAllHazards(orgId: string): Promise<Hazard[]>;
   getAllVendors(orgId: string): Promise<VendorEvaluation[]>;
   getAllSites(orgId: string): Promise<any[]>;
+  getSiteById(id: string): Promise<any | undefined>;
+  createSite(site: any): Promise<any>;
+  updateSite(id: string, updates: any): Promise<any>;
+  deleteSite(id: string): Promise<void>;
   getOrgById(id: string): Promise<any>;
+  
+  // Connectors
+  getAllConnectors(orgId: string): Promise<any[]>;
+  getConnectorById(id: string): Promise<any | undefined>;
+  getConnectorsBySiteId(siteId: string): Promise<any[]>;
+  createConnector(connector: any): Promise<any>;
+  updateConnector(id: string, updates: any): Promise<any>;
   
   // Auth tokens
   createAuthToken(token: { userId: string; type: 'verify' | 'reset'; token: string; expiresAt: Date }): Promise<AuthToken>;
@@ -138,6 +149,72 @@ export class DbStorage implements IStorage {
   async deleteExpiredTokens(): Promise<void> {
     await db.delete(authTokens)
       .where(lt(authTokens.expiresAt, new Date()));
+  }
+
+  // Site methods
+  async getSiteById(id: string): Promise<any | undefined> {
+    const result = await db.select().from(sites).where(eq(sites.id, id));
+    return result[0];
+  }
+
+  async createSite(site: any): Promise<any> {
+    const result = await db.insert(sites).values(site).returning();
+    return result[0];
+  }
+
+  async updateSite(id: string, updates: any): Promise<any> {
+    const result = await db.update(sites)
+      .set(updates)
+      .where(eq(sites.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteSite(id: string): Promise<void> {
+    await db.delete(sites).where(eq(sites.id, id));
+  }
+
+  // Connector methods
+  async getAllConnectors(orgId: string): Promise<any[]> {
+    // Join connectors with sites to filter by org
+    const result = await db
+      .select({
+        id: connectors.id,
+        siteId: connectors.siteId,
+        type: connectors.type,
+        status: connectors.status,
+        mode: connectors.mode,
+        lastRefreshAt: connectors.lastRefreshAt,
+        nextRefreshAt: connectors.nextRefreshAt,
+        notes: connectors.notes,
+        data: connectors.data,
+      })
+      .from(connectors)
+      .innerJoin(sites, eq(connectors.siteId, sites.id))
+      .where(eq(sites.orgId, orgId));
+    return result;
+  }
+
+  async getConnectorById(id: string): Promise<any | undefined> {
+    const result = await db.select().from(connectors).where(eq(connectors.id, id));
+    return result[0];
+  }
+
+  async getConnectorsBySiteId(siteId: string): Promise<any[]> {
+    return await db.select().from(connectors).where(eq(connectors.siteId, siteId));
+  }
+
+  async createConnector(connector: any): Promise<any> {
+    const result = await db.insert(connectors).values(connector).returning();
+    return result[0];
+  }
+
+  async updateConnector(id: string, updates: any): Promise<any> {
+    const result = await db.update(connectors)
+      .set(updates)
+      .where(eq(connectors.id, id))
+      .returning();
+    return result[0];
   }
 }
 
