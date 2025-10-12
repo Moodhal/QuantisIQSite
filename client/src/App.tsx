@@ -8,6 +8,7 @@ import PlatformPage from "@/pages/platform";
 import GPPathfinderClinics from "@/pages/gp-pathfinder-clinics";
 import InsightArticle from "@/pages/insight-article";
 import LoginPage from "@/pages/login";
+import ResetPasswordPage from "@/pages/reset-password";
 import AppHome from "@/pages/app-home";
 import NotFound from "@/pages/not-found";
 
@@ -19,6 +20,7 @@ function Router() {
       <Route path="/experience/gp-pathfinder-clinics" component={GPPathfinderClinics} />
       <Route path="/insights/:slug" component={InsightArticle} />
       <Route path="/login" component={LoginPage} />
+      <Route path="/reset-password" component={ResetPasswordPage} />
       <Route path="/app/home" component={AppHome} />
       <Route component={NotFound} />
     </Switch>

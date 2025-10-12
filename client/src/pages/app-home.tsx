@@ -21,23 +21,21 @@ export default function AppHome() {
   const [sites, setSites] = useState<any[]>([]);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      setLocation('/login');
-      return;
-    }
-
     const fetchData = async () => {
-      const headers = { 'Authorization': `Bearer ${token}` };
-
       try {
         const [userRes, progRes, hazRes, vendRes, siteRes] = await Promise.all([
-          fetch('/api/auth/me', { headers }),
-          fetch('/api/programmes', { headers }),
-          fetch('/api/hazards', { headers }),
-          fetch('/api/vendors', { headers }),
-          fetch('/api/sites', { headers }),
+          fetch('/api/auth/me', { credentials: 'include' }),
+          fetch('/api/programmes', { credentials: 'include' }),
+          fetch('/api/hazards', { credentials: 'include' }),
+          fetch('/api/vendors', { credentials: 'include' }),
+          fetch('/api/sites', { credentials: 'include' }),
         ]);
+
+        // Check if user is authenticated
+        if (!userRes.ok) {
+          setLocation('/login');
+          return;
+        }
 
         const [userData, progData, hazData, vendData, siteData] = await Promise.all([
           userRes.json(),
@@ -47,11 +45,11 @@ export default function AppHome() {
           siteRes.json(),
         ]);
 
-        if (userData.success) setUser(userData.user);
-        if (progData.success) setProgrammes(progData.data);
-        if (hazData.success) setHazards(hazData.data);
-        if (vendData.success) setVendors(vendData.data);
-        if (siteData.success) setSites(siteData.data);
+        if (userData.user) setUser(userData.user);
+        if (progData.data) setProgrammes(progData.data);
+        if (hazData.data) setHazards(hazData.data);
+        if (vendData.data) setVendors(vendData.data);
+        if (siteData.data) setSites(siteData.data);
       } catch (error) {
         console.error('Failed to fetch data:', error);
         setLocation('/login');
@@ -61,10 +59,17 @@ export default function AppHome() {
     fetchData();
   }, [setLocation]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setLocation('/login');
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { 
+        method: 'POST',
+        credentials: 'include' 
+      });
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      setLocation('/login');
+    }
   };
 
   if (!user) return null;
