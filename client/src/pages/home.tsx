@@ -14,19 +14,11 @@ export default function Home() {
 
   useEffect(() => {
     const handleScroll = () => {
-      const heroSection = document.getElementById("hero");
-      if (heroSection) {
-        const heroHeight = heroSection.offsetHeight;
-        const scrollPosition = window.scrollY;
-        const threshold = heroHeight - 100;
-        
-        // Explicitly handle the top of the page
-        if (scrollPosition < 10) {
-          setScrolled(false);
-        } else {
-          setScrolled(scrollPosition >= threshold);
-        }
-      }
+      const scrollPosition = window.scrollY;
+      
+      // Trigger background early to prevent header text from overlaying hero text
+      // This ensures the dark header text always has a solid background
+      setScrolled(scrollPosition > 50);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
