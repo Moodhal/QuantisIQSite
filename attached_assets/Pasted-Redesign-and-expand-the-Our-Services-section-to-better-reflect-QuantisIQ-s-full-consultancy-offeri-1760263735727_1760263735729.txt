@@ -1,0 +1,48 @@
+Redesign and expand the “Our Services” section to better reflect QuantisIQ’s full consultancy offering.
+
+STRUCTURE:
+- Use a clean, modern 3x3 responsive grid layout.
+- Each service should be presented as a card with an icon, title, and 1–2 sentence summary.
+- On hover, each card should slightly elevate, with a subtle indigo–cyan gradient glow (matching QuantisIQ branding).
+- Icons should use a consistent style and colour palette derived from the QuantisIQ logo (teal–indigo–violet gradients).
+- Keep all text centred and legible on both desktop and mobile.
+
+CONTENT:
+Include the following services exactly as listed, grouped into three thematic rows:
+
+Row 1 — Governance & Safety
+1. Governance & Clinical Safety  
+   DCB0160/0129 compliance, safety case authoring, and hazard log development.
+2. AI Safety & CSO Sign-off  
+   Independent safety assurance for AI and digital tools with CSO accreditation.
+3. Clinical Governance Audits  
+   SOP, policy, and quality system reviews for continuous improvement.
+
+Row 2 — Transformation & Systems Design
+4. Digital Transformation Design  
+   Agile pathway mapping, automation integration, and workflow redesign.
+5. DTAC & DPIA Support  
+   End-to-end support for NHS digital compliance frameworks.
+6. Data & Performance Dashboards  
+   Bespoke analytics tools to track safety, efficiency, and patient engagement.
+
+Row 3 — Inclusion & Engagement
+7. Patient Co-Production & Digital Inclusion  
+   PPG engagement, accessibility audits, and co-design with patients.
+8. Practice Website & Access Audit  
+   Full UX and accessibility review to improve patient access and communication.
+9. Workforce & Skills Mapping  
+   Identifying digital capability gaps and creating tailored training plans.
+
+VISUAL DESIGN:
+- Each group of three cards should have a slight background tone shift (row 1: light indigo tint, row 2: light cyan tint, row 3: off-white).
+- Section title: “Our Services” should use QuantisIQ’s typography with a soft fade-up animation.
+- Below the grid, include a short tagline:  
+  “Every practice is different. QuantisIQ helps you design safer, smarter digital systems that work for your teams and patients.”
+- Keep section width limited to 1100px max for clean balance.
+
+ANIMATION:
+- Cards fade and lift gently on hover.
+- Section fades in as the user scrolls into view (Framer Motion or CSS transition).
+
+Ensure the section matches the premium feel of the QuantisIQ brand: intelligent, calm, and clinically credible.
