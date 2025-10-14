@@ -1,0 +1,266 @@
+Goal: Restructure navigation to Discover | Design | Decide | Deliver | Drive, implement an Active Site context, move ODS/Sites into Discover → Practice Profile, add Decide → Access & Triage Analytics (live GPAR charts from /data/gpar-aug-2025.csv via GET /api/gpar-link/:odsCode), flesh out My Account → Profile (incl. Security/2FA), make the Settings item in the user menu navigate to a functional page, and ensure the top-left PCN/ICB scope auto-matches the Active Site’s ODS parents (with manual override and persistence). No “coming soon.” Every screen must either work or give precise input instructions.
+
+0) Dependencies
+
+Ensure Recharts is installed for charts: npm i recharts
+
+Stack: Tailwind + shadcn/ui + lucide-react + tanstack/react-query + wouter (already present).
+
+1) Global Active Site context
+
+File: src/context/ActiveSiteContext.tsx
+
+Create a context to hold the current Active Site and allow updates.
+
+import { createContext, useContext, useState, ReactNode } from "react";
+export type ActiveSite = {
+  odsCode: string; name: string;
+  pcnCode?: string; pcnName?: string;
+  icbCode?: string; icbName?: string;
+} | null;
+
+const Ctx = createContext<{ activeSite: ActiveSite; setActiveSite: (s: ActiveSite) => void; }>({
+  activeSite: null, setActiveSite: () => {}
+});
+
+export function ActiveSiteProvider({ children }: { children: ReactNode }) {
+  const [activeSite, setActiveSite] = useState<ActiveSite>(null);
+  return <Ctx.Provider value={{ activeSite, setActiveSite }}>{children}</Ctx.Provider>;
+}
+
+export function useActiveSite(){ return useContext(Ctx); }
+
+
+Wrap the app root (where AppShell renders) with <ActiveSiteProvider> (e.g., in App.tsx or main.tsx).
+
+2) Left sidebar IA (replace existing with the 5 D’s)
+
+Update AppShell (or wherever sidebar/nav items are defined) to these groups/routes:
+
+Discover
+
+/discover/overview — Overview (KPIs for Active Site)
+
+/discover/practice-profile — Practice Profile (ODS lookup, Sites table, set Active Site, org details)
+
+/discover/people-roles — People & Roles (user mgmt & permissions)
+
+Design
+
+/design/onboarding — Onboarding Checklist
+
+/design/integrations — Integrations Setup (Data Sources moved here: EMIS/Accurx/Anima/NHS App)
+
+/design/notifications — Notifications & Alerts (rules & targets)
+
+Decide
+
+/decide/access-triage — Access & Triage Analytics (GPAR dashboard w/ slicers)
+
+/decide/reports-exports — Reports & Exports (CSV/PDF, scheduled exports)
+
+Deliver
+
+/deliver/workflow-docs-recalls — Workflow, Documents & Recalls (uploads & analytics; backlogs/recalls)
+
+Drive
+
+/drive/audits-safety — Audits & Safety (CSO log, audit trails)
+
+/drive/privacy-security — Privacy & Security (toggles, access logs, DPIA link)
+
+Remove Branding.
+No placeholders: where an integration needs user input, show explicit inputs or uploads with 1–2 line instructions.
+
+3) Routes (wouter)
+
+File: src/routes.tsx (or equivalent)
+
+Add all the routes above; default redirect to /discover/practice-profile.
+
+4) Practice Profile page (owns ODS/Sites + sets Active Site)
+
+File: src/pages/discover/PracticeProfile.tsx
+
+Render the existing SitesTab and a small org details panel (name, address, postcode, PCN, ICB) based on the selected/active site.
+
+Add two optional props to SitesTab:
+
+onSetActive?: (site:any)=>void
+
+showSetActiveButton?: boolean
+
+In SitesTab Actions column, when showSetActiveButton is true, render a “Set Active” button that calls onSetActive(site).
+
+Use useActiveSite() in PracticeProfile to show a banner:
+
+“Active site: {name} ({odsCode}) · {pcnName||pcnCode} · {icbName||icbCode}”
+
+If pcn/icb missing, show inline inputs to set them manually, persist on site record (PATCH /api/sites/:odsCode).
+
+5) Extend ODS lookup to include PCN/ICB parents
+
+Backend: Update GET /api/ods-lookup/:code to also fetch organisation relationships (parents) from NHS ODS (if your environment allows). Return:
+
+pcnCode, pcnName (if resolvable)
+
+icbCode, icbName (if resolvable)
+If parents can’t be discovered, return nulls. UI must render manual override inputs (no placeholder text).
+
+Also extend site model/persistence to include these parent fields.
+
+6) Top-left PCN/ICB scope selector (auto-matches Active Site)
+
+In AppShell, convert the current “NW LONDON PCN” control into a ScopeSelector:
+
+Reads activeSite from context.
+
+Default label shows PCN for the active site; add a small toggle/dropdown to switch display to ICB.
+
+On Active Site change, update automatically.
+
+If pcn/icb missing, show a subtle warning dot; clicking opens /discover/practice-profile to set them.
+
+7) Decide → Access & Triage Analytics (live GPAR dashboard)
+
+File: src/pages/decide/AccessTriage.tsx
+
+Use useActiveSite(). If none: message with link to /discover/practice-profile.
+
+If present: render <GPARMetrics odsCode={activeSite.odsCode} />.
+
+File: src/components/analytics/GPARMetrics.tsx
+
+Fetch GET /api/gpar-link/:odsCode (reads /data/gpar-aug-2025.csv, no dummy data).
+
+Expected JSON shape:
+
+{
+  "practiceName":"...", "odsCode":"...",
+  "totals":{"totalAppointments":0,"attended":0,"dna":0,"unknown":0,"dnaRatePct":0,"attendedRatePct":0},
+  "byMode":{ "Face-to-Face":0,"Telephone":0,"Home Visit":0,"Unknown":0 },
+  "byHcpType":{ "GP":0,"Other Practice staff":0,"Unknown":0 },
+  "byWait":{ "Same Day":0,"1 Day":0,"2 to 7 Days":0,"8 to 14 Days":0,"15 to 21 Days":0,"22 to 28 Days":0,"Over 28 Days":0 }
+}
+
+
+Render:
+
+Summary strip (Total, Attended %, DNA %)
+
+Slicers (multi-select) for Mode, HCP Type, Wait buckets (filter charts accordingly)
+
+Recharts: Pie (Mode), Bar (HCP Type), Bar (Wait buckets)
+
+If 404, show an actionable callout: “No data for this ODS. Upload/refresh data in Design → Integrations” (link to that page).
+
+8) Design → Integrations Setup (move Data Sources here)
+
+For each connector (EMIS, Accurx, Anima, NHS App):
+
+If API key required: show input + Save (POST /api/integrations/<name>), validate and toast errors.
+
+If manual: show Upload control + plain English instructions (file type, required columns).
+
+Persist config server-side; on load, fetch and show status.
+
+9) Deliver → Workflow, Documents & Recalls
+
+Provide uploads for workflow/recall files with column hints; render simple tables/metrics once uploaded.
+
+No placeholders; if unknown, instruct the user exactly what to upload or connect.
+
+10) Drive → Audits & Safety, Privacy & Security
+
+Audits & Safety: list of safety checks/issues; add new issue; resolve/close; export CSV.
+
+Privacy & Security: toggles (e.g., “mask patient identifiers in screenshots”), access logs summary, link to DPIA PDF.
+
+11) My Account → Profile (flesh out) + make “Settings” link work
+
+Routes & links
+
+Add route: /account/profile.
+
+In the user dropdown (top-right):
+
+Profile → /account/profile
+
+Settings → /design/integrations (or a /settings hub page linking to Practice Profile, Integrations, Notifications, Privacy & Security, My Account)
+
+Logout → existing
+
+File: src/pages/account/Profile.tsx
+Sections:
+
+Profile info
+Fields: First name, Last name, Email (read-only or editable), Job title, Phone.
+Load via GET /api/auth/me. Save via PATCH /api/account/profile.
+
+Security
+
+Change password: POST /api/account/password (current, new, confirm).
+
+2FA (TOTP):
+
+GET /api/account/2fa/setup → { otpauthUrl, qrPng }
+
+Show QR + code input; verify via POST /api/account/2fa/verify
+
+Toggle disable via POST /api/account/2fa/disable
+
+User-level notifications
+
+Email digests, alert toggles → PATCH /api/account/notifications
+
+Show proper success/error toasts. No placeholders.
+
+Backend (add if missing):
+
+PATCH /api/account/profile
+
+POST /api/account/password
+
+GET /api/account/2fa/setup
+
+POST /api/account/2fa/verify
+
+POST /api/account/2fa/disable
+
+PATCH /api/account/notifications
+
+Secure with existing auth middleware.
+
+12) ODS parents & site persistence
+
+Ensure site persistence includes pcnCode, pcnName, icbCode, icbName.
+
+When adding a site (or “Refresh ODS”), attempt to populate parents via ODS API; if not resolvable, allow manual entry and persist.
+
+Add a “Refresh ODS” action in Sites table to refetch org + parents for that ODS.
+
+13) QA checklist (run and verify)
+
+Discover → Practice Profile:
+
+Add site by ODS → Set Active → Banner shows ODS/PCN/ICB.
+
+Manual override works; saved to site record.
+
+“Refresh ODS” updates details without duplicates.
+
+Top-left scope shows the PCN (toggle to ICB) and updates when Active Site changes.
+
+Decide → Access & Triage renders charts from the real CSV-backed API; slicers filter correctly.
+
+Design → Integrations shows explicit API key inputs or file uploads with clear instructions; saves and validates.
+
+Deliver → Workflow/Docs/Recalls accepts uploads and shows metrics (or instructs exactly what to upload).
+
+Drive → Privacy & Security toggles save; Audits & Safety list works.
+
+User menu: Profile opens real page; Settings navigates to a functional page (Integrations or Settings hub).
+
+No “coming soon” anywhere.
+
+Style: keep consistent with current app (Tailwind + shadcn/ui). Make code modular and production-ready.
