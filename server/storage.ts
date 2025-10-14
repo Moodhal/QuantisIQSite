@@ -1,7 +1,9 @@
 import {  
   type User, type InsertUser, type ContactSubmission, type InsertContact,
   type PlatformUser, type Programme, type Hazard, type VendorEvaluation, type AuthToken,
-  users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens
+  type Site, type InsertSite, type Connector, type InsertConnector, type DataPoint, type InsertDataPoint,
+  users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens,
+  connectors, dataPoints
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, isNull } from "drizzle-orm";
@@ -24,7 +26,7 @@ export interface IStorage {
   getAllProgrammes(orgId: string): Promise<Programme[]>;
   getAllHazards(orgId: string): Promise<Hazard[]>;
   getAllVendors(orgId: string): Promise<VendorEvaluation[]>;
-  getAllSites(orgId: string): Promise<any[]>;
+  getAllSites(orgId: string): Promise<Site[]>;
   getOrgById(id: string): Promise<any>;
   
   // Auth tokens
@@ -32,6 +34,23 @@ export interface IStorage {
   getAuthToken(token: string): Promise<AuthToken | undefined>;
   consumeAuthToken(tokenId: string): Promise<void>;
   deleteExpiredTokens(): Promise<void>;
+  
+  // Sites
+  getSiteById(id: string): Promise<Site | undefined>;
+  createSite(site: InsertSite): Promise<Site>;
+  updateSite(id: string, updates: Partial<Site>): Promise<Site>;
+  deleteSite(id: string): Promise<void>;
+  
+  // Connectors
+  getConnectorsBySite(siteId: string): Promise<Connector[]>;
+  getConnector(siteId: string, type: string): Promise<Connector | undefined>;
+  createConnector(connector: InsertConnector): Promise<Connector>;
+  updateConnector(id: string, updates: Partial<Connector>): Promise<Connector>;
+  
+  // Data Points
+  getDataPoints(siteId: string, connectorType: string, limit?: number): Promise<DataPoint[]>;
+  createDataPoint(dataPoint: InsertDataPoint): Promise<DataPoint>;
+  bulkCreateDataPoints(dataPoints: InsertDataPoint[]): Promise<DataPoint[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -90,8 +109,77 @@ export class DbStorage implements IStorage {
     return await db.select().from(vendorEvaluations).where(eq(vendorEvaluations.orgId, orgId));
   }
 
-  async getAllSites(orgId: string): Promise<any[]> {
+  async getAllSites(orgId: string): Promise<Site[]> {
     return await db.select().from(sites).where(eq(sites.orgId, orgId));
+  }
+
+  async getSiteById(id: string): Promise<Site | undefined> {
+    const result = await db.select().from(sites).where(eq(sites.id, id));
+    return result[0];
+  }
+
+  async createSite(site: InsertSite): Promise<Site> {
+    const result = await db.insert(sites).values(site).returning();
+    return result[0];
+  }
+
+  async updateSite(id: string, updates: Partial<Site>): Promise<Site> {
+    const result = await db.update(sites)
+      .set(updates)
+      .where(eq(sites.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteSite(id: string): Promise<void> {
+    await db.delete(sites).where(eq(sites.id, id));
+  }
+
+  async getConnectorsBySite(siteId: string): Promise<Connector[]> {
+    return await db.select().from(connectors).where(eq(connectors.siteId, siteId));
+  }
+
+  async getConnector(siteId: string, type: string): Promise<Connector | undefined> {
+    const result = await db.select().from(connectors)
+      .where(and(
+        eq(connectors.siteId, siteId),
+        eq(connectors.type, type as any)
+      ));
+    return result[0];
+  }
+
+  async createConnector(connector: InsertConnector): Promise<Connector> {
+    const result = await db.insert(connectors).values(connector).returning();
+    return result[0];
+  }
+
+  async updateConnector(id: string, updates: Partial<Connector>): Promise<Connector> {
+    const result = await db.update(connectors)
+      .set(updates)
+      .where(eq(connectors.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async getDataPoints(siteId: string, connectorType: string, limit: number = 100): Promise<DataPoint[]> {
+    return await db.select().from(dataPoints)
+      .where(and(
+        eq(dataPoints.siteId, siteId),
+        eq(dataPoints.connectorType, connectorType as any)
+      ))
+      .orderBy(desc(dataPoints.weekStart))
+      .limit(limit);
+  }
+
+  async createDataPoint(dataPoint: InsertDataPoint): Promise<DataPoint> {
+    const result = await db.insert(dataPoints).values(dataPoint).returning();
+    return result[0];
+  }
+
+  async bulkCreateDataPoints(points: InsertDataPoint[]): Promise<DataPoint[]> {
+    if (points.length === 0) return [];
+    const result = await db.insert(dataPoints).values(points).returning();
+    return result;
   }
 
   async getOrgById(id: string): Promise<any> {
