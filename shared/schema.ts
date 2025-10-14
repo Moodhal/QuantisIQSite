@@ -48,9 +48,8 @@ export type ContactSubmission = typeof contactSubmissions.$inferSelect;
 export const orgTypeEnum = pgEnum("org_type", ["PCN", "Practice", "Trust"]);
 export const userRoleEnum = pgEnum("user_role", ["ORG_ADMIN", "CSO", "GOV_LEAD", "SERVICE_MANAGER", "VIEWER", "AUDITOR"]);
 export const tokenTypeEnum = pgEnum("token_type", ["verify", "reset"]);
-export const connectorTypeEnum = pgEnum("connector_type", ["ODS", "GPAD", "NHS_APP", "GPPS", "FFT", "QOF", "IMD"]);
+export const connectorTypeEnum = pgEnum("connector_type", ["ODS", "GPAD", "NHS_APP", "GPPS", "FFT", "QOF"]);
 export const connectorStatusEnum = pgEnum("connector_status", ["CONNECTED", "MANUAL", "OFF"]);
-export const connectorModeEnum = pgEnum("connector_mode", ["ON", "MANUAL", "OFF"]);
 export const baselineMetricEnum = pgEnum("baseline_metric", ["LIST_SIZE", "GPPS_ACCESS", "FFT", "QOF_SCORE", "IMD_DECILE"]);
 export const recommendationEnum = pgEnum("recommendation", ["A", "B", "Undecided"]);
 export const vendorStatusEnum = pgEnum("vendor_status", ["Discovery", "Evidence Requested", "Reviewed", "Recommended", "Rejected", "Selected", "Contracted"]);
@@ -85,12 +84,10 @@ export const sites = pgTable("sites", {
   orgId: varchar("org_id").notNull().references(() => orgs.id),
   odsCode: text("ods_code").notNull(),
   name: text("name").notNull(),
-  address: text("address"),
   postcode: text("postcode"),
   icbCode: text("icb_code"),
   pcnCode: text("pcn_code"),
   listSize: integer("list_size"),
-  imdDecile: integer("imd_decile"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -143,11 +140,8 @@ export const connectors = pgTable("connectors", {
   siteId: varchar("site_id").notNull().references(() => sites.id),
   type: connectorTypeEnum("type").notNull(),
   status: connectorStatusEnum("status").notNull(),
-  mode: connectorModeEnum("mode").notNull().default('OFF'),
   lastRefreshAt: timestamp("last_refresh_at"),
   nextRefreshAt: timestamp("next_refresh_at"),
-  notes: text("notes"),
-  data: json("data"),
 });
 
 export const baselines = pgTable("baselines", {
@@ -156,15 +150,6 @@ export const baselines = pgTable("baselines", {
   metric: baselineMetricEnum("metric").notNull(),
   period: text("period").notNull(),
   value: integer("value").notNull(),
-});
-
-export const connectorJobs = pgTable("connector_jobs", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  connectorId: varchar("connector_id").notNull().references(() => connectors.id),
-  startedAt: timestamp("started_at").defaultNow().notNull(),
-  finishedAt: timestamp("finished_at"),
-  status: text("status").notNull(),
-  message: text("message"),
 });
 
 // ============================================================================
@@ -424,9 +409,6 @@ export const resetPasswordSchema = z.object({
   newPassword: z.string().min(8, "Password must be at least 8 characters"),
 });
 
-export const insertConnectorSchema = createInsertSchema(connectors).omit({ id: true });
-export const insertConnectorJobSchema = createInsertSchema(connectorJobs).omit({ id: true, startedAt: true });
-
 export type Org = typeof orgs.$inferSelect;
 export type Site = typeof sites.$inferSelect;
 export type PlatformUser = typeof platformUsers.$inferSelect;
@@ -440,5 +422,3 @@ export type SafetyCase = typeof safetyCases.$inferSelect;
 export type Incident = typeof incidents.$inferSelect;
 export type CSRM = typeof csrms.$inferSelect;
 export type Decision = typeof decisions.$inferSelect;
-export type Connector = typeof connectors.$inferSelect;
-export type ConnectorJob = typeof connectorJobs.$inferSelect;
