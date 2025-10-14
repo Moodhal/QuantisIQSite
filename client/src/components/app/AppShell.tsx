@@ -29,20 +29,42 @@ interface AppShellProps {
 }
 
 const navSections = [
-  { id: "overview", label: "Overview", icon: Home, path: "/app/overview" },
-  { id: "practice", label: "Practice Profile", icon: Building2, path: "/app/practice" },
-  { id: "people", label: "People & Roles", icon: Users, path: "/app/people" },
-  { id: "access", label: "Access & Triage", icon: Clock, path: "/app/access" },
-  { id: "comms", label: "Communications", icon: MessageSquare, path: "/app/communications" },
-  { id: "recall", label: "Recall", icon: BellIcon, path: "/app/recall" },
-  { id: "workflow", label: "Workflow & Docs", icon: Workflow, path: "/app/workflow" },
-  { id: "ai", label: "AI Reception", icon: Bot, path: "/app/ai-reception" },
-  { id: "governance", label: "Governance & Safety", icon: Shield, path: "/app/governance" },
-  { id: "vendors", label: "Deep Dive & Vendors", icon: SearchIcon, path: "/app/vendors" },
-  { id: "plan", label: "Plan & Progress", icon: TrendingUp, path: "/app/plan" },
-  { id: "quality", label: "Quality", icon: TrendingUp, path: "/app/quality" },
-  { id: "files", label: "Files", icon: FolderOpen, path: "/app/files" },
-  { id: "settings", label: "Settings", icon: Settings, path: "/app/settings" },
+  {
+    group: "Discover",
+    items: [
+      { id: "overview", label: "Overview", icon: Home, path: "/discover/overview" },
+      { id: "practice", label: "Practice Profile", icon: Building2, path: "/discover/practice-profile" },
+      { id: "people", label: "People & Roles", icon: Users, path: "/discover/people-roles" },
+    ],
+  },
+  {
+    group: "Design",
+    items: [
+      { id: "onboarding", label: "Onboarding Checklist", icon: FileText, path: "/design/onboarding" },
+      { id: "integrations", label: "Integrations Setup", icon: Workflow, path: "/design/integrations" },
+      { id: "notifications", label: "Notifications & Alerts", icon: BellIcon, path: "/design/notifications" },
+    ],
+  },
+  {
+    group: "Decide",
+    items: [
+      { id: "access", label: "Access & Triage Analytics", icon: Clock, path: "/decide/access-triage" },
+      { id: "reports", label: "Reports & Exports", icon: FileText, path: "/decide/reports-exports" },
+    ],
+  },
+  {
+    group: "Deliver",
+    items: [
+      { id: "workflow", label: "Workflow, Docs & Recalls", icon: FolderOpen, path: "/deliver/workflow-docs-recalls" },
+    ],
+  },
+  {
+    group: "Drive",
+    items: [
+      { id: "audits", label: "Audits & Safety", icon: Shield, path: "/drive/audits-safety" },
+      { id: "privacy", label: "Privacy & Security", icon: Settings, path: "/drive/privacy-security" },
+    ],
+  },
 ];
 
 const qStages = [
@@ -142,11 +164,11 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuLabel>My Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLocation('/account/profile')}>
                   <UserIcon className="h-4 w-4 mr-2" />
                   Profile
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLocation('/design/integrations')}>
                   <Settings className="h-4 w-4 mr-2" />
                   Settings
                 </DropdownMenuItem>
@@ -201,26 +223,35 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
           } border-r bg-background transition-all duration-200 overflow-hidden lg:w-64`}
           data-testid="leftnav"
         >
-          <nav className="p-4 space-y-1">
-            {navSections.map((section) => {
-              const Icon = section.icon;
-              const isActive = location === section.path;
-              return (
-                <button
-                  key={section.id}
-                  onClick={() => setLocation(section.path)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    isActive
-                      ? 'bg-gradient-to-r from-[#3E4DE5] to-[#00C6C6] text-white'
-                      : 'text-slate-700 hover-elevate'
-                  }`}
-                  data-testid={`nav-${section.id}`}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{section.label}</span>
-                </button>
-              );
-            })}
+          <nav className="p-4 space-y-4">
+            {navSections.map((section) => (
+              <div key={section.group}>
+                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-3">
+                  {section.group}
+                </div>
+                <div className="space-y-1">
+                  {section.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = location === item.path;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => setLocation(item.path)}
+                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                          isActive
+                            ? 'bg-gradient-to-r from-[#3E4DE5] to-[#00C6C6] text-white'
+                            : 'text-slate-700 hover-elevate'
+                        }`}
+                        data-testid={`nav-${item.id}`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
         </aside>
 

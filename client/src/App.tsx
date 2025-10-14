@@ -10,21 +10,31 @@ import GPPathfinderClinics from "@/pages/gp-pathfinder-clinics";
 import InsightArticle from "@/pages/insight-article";
 import LoginPage from "@/pages/login";
 import ResetPasswordPage from "@/pages/reset-password";
-import OverviewPage from "@/pages/app/overview";
-import PracticePage from "@/pages/app/practice";
-import PeoplePage from "@/pages/app/people";
-import AccessPage from "@/pages/app/access";
-import CommunicationsPage from "@/pages/app/communications";
-import RecallPage from "@/pages/app/recall";
-import WorkflowPage from "@/pages/app/workflow";
-import AIReceptionPage from "@/pages/app/ai-reception";
-import GovernancePage from "@/pages/app/governance";
-import VendorsPage from "@/pages/app/vendors";
-import PlanPage from "@/pages/app/plan";
-import QualityPage from "@/pages/app/quality";
-import FilesPage from "@/pages/app/files";
-import SettingsPage from "@/pages/app/settings";
 import NotFound from "@/pages/not-found";
+
+// Discover Routes
+import OverviewPage from "@/pages/discover/overview";
+import PracticeProfilePage from "@/pages/discover/practice-profile";
+import PeopleRolesPage from "@/pages/discover/people-roles";
+
+// Design Routes
+import OnboardingPage from "@/pages/design/onboarding";
+import IntegrationsPage from "@/pages/design/integrations";
+import NotificationsPage from "@/pages/design/notifications";
+
+// Decide Routes
+import AccessTriagePage from "@/pages/decide/access-triage";
+import ReportsExportsPage from "@/pages/decide/reports-exports";
+
+// Deliver Routes
+import WorkflowDocsRecallsPage from "@/pages/deliver/workflow-docs-recalls";
+
+// Drive Routes
+import AuditsSafetyPage from "@/pages/drive/audits-safety";
+import PrivacySecurityPage from "@/pages/drive/privacy-security";
+
+// Account Routes
+import ProfilePage from "@/pages/account/profile";
 
 function Router() {
   return (
@@ -37,24 +47,34 @@ function Router() {
       <Route path="/login" component={LoginPage} />
       <Route path="/reset-password" component={ResetPasswordPage} />
       
-      {/* App Routes */}
-      <Route path="/app/home">
-        {() => <Redirect to="/app/overview" />}
+      {/* Discover Routes */}
+      <Route path="/discover/overview" component={OverviewPage} />
+      <Route path="/discover/practice-profile" component={PracticeProfilePage} />
+      <Route path="/discover/people-roles" component={PeopleRolesPage} />
+      
+      {/* Design Routes */}
+      <Route path="/design/onboarding" component={OnboardingPage} />
+      <Route path="/design/integrations" component={IntegrationsPage} />
+      <Route path="/design/notifications" component={NotificationsPage} />
+      
+      {/* Decide Routes */}
+      <Route path="/decide/access-triage" component={AccessTriagePage} />
+      <Route path="/decide/reports-exports" component={ReportsExportsPage} />
+      
+      {/* Deliver Routes */}
+      <Route path="/deliver/workflow-docs-recalls" component={WorkflowDocsRecallsPage} />
+      
+      {/* Drive Routes */}
+      <Route path="/drive/audits-safety" component={AuditsSafetyPage} />
+      <Route path="/drive/privacy-security" component={PrivacySecurityPage} />
+      
+      {/* Account Routes */}
+      <Route path="/account/profile" component={ProfilePage} />
+      
+      {/* Redirects from old /app/* routes to new structure */}
+      <Route path="/app/:rest*">
+        {() => <Redirect to="/discover/overview" />}
       </Route>
-      <Route path="/app/overview" component={OverviewPage} />
-      <Route path="/app/practice" component={PracticePage} />
-      <Route path="/app/people" component={PeoplePage} />
-      <Route path="/app/access" component={AccessPage} />
-      <Route path="/app/communications" component={CommunicationsPage} />
-      <Route path="/app/recall" component={RecallPage} />
-      <Route path="/app/workflow" component={WorkflowPage} />
-      <Route path="/app/ai-reception" component={AIReceptionPage} />
-      <Route path="/app/governance" component={GovernancePage} />
-      <Route path="/app/vendors" component={VendorsPage} />
-      <Route path="/app/plan" component={PlanPage} />
-      <Route path="/app/quality" component={QualityPage} />
-      <Route path="/app/files" component={FilesPage} />
-      <Route path="/app/settings" component={SettingsPage} />
       
       <Route component={NotFound} />
     </Switch>
