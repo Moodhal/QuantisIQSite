@@ -306,7 +306,8 @@ export function SitesTab() {
                       <Button 
                         size="sm" 
                         variant="outline"
-                        onClick={() => deleteSiteMutation.mutate(site.id)}
+                        onClick={() => deleteSiteMutation.mutate(site.odsCode)}
+                        data-testid={`button-delete-site-${site.odsCode}`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

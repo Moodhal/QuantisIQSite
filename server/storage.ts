@@ -37,6 +37,7 @@ export interface IStorage {
   
   // Sites
   getSiteById(id: string): Promise<Site | undefined>;
+  getSiteByOdsCode(odsCode: string, orgId: string): Promise<Site | undefined>;
   createSite(site: InsertSite): Promise<Site>;
   updateSite(id: string, updates: Partial<Site>): Promise<Site>;
   deleteSite(id: string): Promise<void>;
@@ -115,6 +116,15 @@ export class DbStorage implements IStorage {
 
   async getSiteById(id: string): Promise<Site | undefined> {
     const result = await db.select().from(sites).where(eq(sites.id, id));
+    return result[0];
+  }
+
+  async getSiteByOdsCode(odsCode: string, orgId: string): Promise<Site | undefined> {
+    const result = await db.select().from(sites)
+      .where(and(
+        eq(sites.odsCode, odsCode),
+        eq(sites.orgId, orgId)
+      ));
     return result[0];
   }
 

@@ -461,16 +461,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Delete site
+  // Delete site by ODS code
   app.delete("/api/sites/:id", authMiddleware, async (req: any, res) => {
     try {
-      // Verify site belongs to user's org
-      const site = await storage.getSiteById(req.params.id);
-      if (!site || site.orgId !== req.user.orgId) {
+      const odsCode = req.params.id;
+      
+      // Find site by ODS code (verify it belongs to user's org)
+      const site = await storage.getSiteByOdsCode(odsCode, req.user.orgId);
+      
+      if (!site) {
         return res.status(404).json({ success: false, message: 'Site not found' });
       }
 
-      await storage.deleteSite(req.params.id);
+      await storage.deleteSite(site.id);
       res.json({ success: true });
     } catch (error) {
       console.error('Error deleting site:', error);
