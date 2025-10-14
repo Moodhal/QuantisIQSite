@@ -384,10 +384,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     try {
       const nhsApiUrl = `https://directory.spineservices.nhs.uk/ORD/2-0-0/organisations/${odsCode.toUpperCase()}`;
+      console.log(`Fetching ODS data from: ${nhsApiUrl}`);
+      
       const response = await fetch(nhsApiUrl);
+      console.log(`NHS API response status: ${response.status}`);
       
       if (!response.ok) {
         if (response.status === 404) {
+          console.log(`ODS code ${odsCode} not found in NHS database`);
           return res.status(404).json({ 
             success: false, 
             message: 'ODS code not found' 
@@ -397,6 +401,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const nhsData: any = await response.json();
+      console.log('NHS API response data:', JSON.stringify(nhsData, null, 2));
       
       // Extract address components
       const location = nhsData.Organisation?.GeoLoc?.Location;
@@ -414,6 +419,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         postcode: location?.PostCode || ''
       };
       
+      console.log('Returning ODS data:', data);
       res.json({ success: true, data });
     } catch (error) {
       console.error('ODS lookup error:', error);
