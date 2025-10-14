@@ -71,6 +71,20 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
     - **13 App Pages**: Overview, Practice Profile, People & Roles, Access & Triage, Communications, Recall, Workflow & Docs, AI Reception, Governance & Safety, Deep Dive & Vendors, Plan & Progress, Quality, Files, Settings
     - **Empty States**: Gradient icon backgrounds, helpful messages, and actionable CTAs (no mock data warnings)
     - **Brand Parity**: Strict adherence to Inter font (400/600/700), exact colors (#3E4DE5, #00C6C6, #F9FAFB, #222222), 12px radius, gradient borders on all cards
+- **Settings & Onboarding** (October 14, 2025):
+    - **Settings Page**: 7-tab interface (Organisation, Sites, Data Sources, Users & Roles, Notifications, Branding, Privacy)
+    - **Sites Tab**: ODS code lookup with automatic practice details retrieval, manual entry fallback when lookup fails, sites table with refresh/delete actions
+    - **Data Sources Tab**: Site-specific connector configuration for GPAD, NHS_APP, QOF, FFT, GPPS with mode selector (On/Manual/Off), CSV upload for manual mode, last refresh timestamps
+    - **Setup Wizard**: 3-step first-run wizard (Add ODS → Pick data sources → Preview → Finish) with localStorage-based completion tracking
+    - **Manual Fallback**: Both Setup Wizard and Sites Tab support manual practice entry when ODS lookup fails (requires ODS code + practice name, optional address/postcode/IMD decile)
+    - **Data Sanitization**: Proper parsing of numeric fields (imdDecile), empty string → null conversion, PostgreSQL-safe payloads
+    - **API Routes**: 
+        - `GET /api/ods-lookup/:code` - Mock ODS lookup (returns 404 for invalid codes)
+        - `POST /api/sites` - Create site with org isolation
+        - `GET /api/sites` - List sites for current org
+        - `DELETE /api/sites/:id` - Remove site
+        - `GET /api/sites/:siteId/connectors` - List connectors
+        - `POST /api/sites/:siteId/connectors` - Configure connector
 
 ## External Dependencies
 - **Database**: PostgreSQL database managed by Neon for persistent data storage, utilizing WebSocket connection pooling.

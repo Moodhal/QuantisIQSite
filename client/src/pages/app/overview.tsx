@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { AppShell } from "@/components/app/AppShell";
 import { Breadcrumbs } from "@/components/app/Breadcrumbs";
 import { TourSystem, TourTrigger } from "@/components/app/TourSystem";
+import { SetupWizard } from "@/components/app/SetupWizard";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
 import { Building2, FileText, AlertCircle, Users, TrendingUp, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +46,7 @@ export default function OverviewPage() {
   const [user, setUser] = useState<User | null>(null);
   const [data, setData] = useState<DashboardData | null>(null);
   const [showTour, setShowTour] = useState(false);
+  const [showSetupWizard, setShowSetupWizard] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -87,6 +89,12 @@ export default function OverviewPage() {
             active: vendData.data?.filter((v: any) => ['Discovery', 'Reviewed', 'Recommended'].includes(v.status)).length || 0,
           },
         });
+
+        // Check if setup is complete
+        const setupCompleted = localStorage.getItem('setup_completed');
+        if (!setupCompleted && (siteData.data?.length || 0) === 0) {
+          setShowSetupWizard(true);
+        }
       } catch (error) {
         console.error('Failed to fetch data:', error);
         setLocation('/login');
@@ -318,6 +326,15 @@ export default function OverviewPage() {
           onComplete={() => setShowTour(false)}
         />
       )}
+
+      {/* Setup Wizard */}
+      <SetupWizard 
+        open={showSetupWizard} 
+        onComplete={() => {
+          setShowSetupWizard(false);
+          window.location.reload();
+        }} 
+      />
     </AppShell>
   );
 }

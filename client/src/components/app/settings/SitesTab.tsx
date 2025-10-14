@@ -85,9 +85,13 @@ export function SitesTab() {
   const handleCreateSite = () => {
     const siteData = isManual ? {
       odsCode,
-      ...manualData,
-      listSize: manualData.listSize ? parseInt(manualData.listSize) : null,
-      imdDecile: manualData.imdDecile ? parseInt(manualData.imdDecile) : null,
+      name: manualData.name,
+      address: manualData.address || null,
+      postcode: manualData.postcode || null,
+      icbCode: manualData.icbCode || null,
+      pcnCode: manualData.pcnCode || null,
+      listSize: manualData.listSize ? parseInt(manualData.listSize, 10) : null,
+      imdDecile: manualData.imdDecile ? parseInt(manualData.imdDecile, 10) : null,
       isManual: true
     } : {
       ...odsData,
