@@ -32,20 +32,43 @@ export function SitesTab() {
   });
 
   const createSiteMutation = useMutation({
-    mutationFn: (data: any) => apiRequest('/api/sites', 'POST', data),
+    mutationFn: (data: any) => {
+      console.log('Creating site with data:', data);
+      return apiRequest('POST', '/api/sites', data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/sites'] });
       setIsAddDialogOpen(false);
       resetForm();
       toast({ title: "Site added successfully" });
     },
-    onError: () => {
-      toast({ title: "Failed to add site", variant: "destructive" });
+    onError: (error: any) => {
+      console.error('Site creation error:', error);
+      let message = "Failed to add site";
+      
+      // Extract more specific error message if available
+      if (error?.message) {
+        try {
+          // Try to parse JSON error response
+          const parts = error.message.split(': ');
+          if (parts.length > 1) {
+            const jsonPart = parts.slice(1).join(': ');
+            const errorObj = JSON.parse(jsonPart);
+            message = errorObj.message || message;
+          } else {
+            message = error.message;
+          }
+        } catch {
+          message = error.message;
+        }
+      }
+      
+      toast({ title: message, variant: "destructive" });
     }
   });
 
   const deleteSiteMutation = useMutation({
-    mutationFn: (id: string) => apiRequest(`/api/sites/${id}`, 'DELETE'),
+    mutationFn: (id: string) => apiRequest('DELETE', `/api/sites/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/sites'] });
       toast({ title: "Site removed successfully" });
