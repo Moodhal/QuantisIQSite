@@ -6,6 +6,7 @@ import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import fetch from "node-fetch";
 
 const JWT_SECRET = process.env.JWT_SECRET || "quantisiq-dev-secret-key-change-in-production";
 const IS_DEV = process.env.APP_ENV !== "prod" && process.env.NODE_ENV !== "production";
@@ -377,30 +378,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true, data: sites });
   });
 
-  // ODS lookup (mock for now - in production would call NHS ODS API)
+  // ODS lookup - fetches from NHS Digital ODS API
   app.get("/api/ods-lookup/:odsCode", authMiddleware, async (req: any, res) => {
     const { odsCode } = req.params;
     
-    // Mock ODS data - in production, this would call the NHS ODS API
-    const mockData: Record<string, any> = {
-      'A12345': {
-        odsCode: 'A12345',
-        name: 'Test Surgery',
-        address: '123 High Street, London',
-        postcode: 'SW1A 1AA',
-        icbCode: 'QOQ',
-        pcnCode: 'U12345',
-        listSize: 8500,
-        imdDecile: 5
+    try {
+      const nhsApiUrl = `https://directory.spineservices.nhs.uk/ORD/2-0-0/organisations/${odsCode.toUpperCase()}`;
+      const response = await fetch(nhsApiUrl);
+      
+      if (!response.ok) {
+        if (response.status === 404) {
+          return res.status(404).json({ 
+            success: false, 
+            message: 'ODS code not found' 
+          });
+        }
+        throw new Error(`NHS API returned status ${response.status}`);
       }
-    };
-
-    const data = mockData[odsCode.toUpperCase()];
-    
-    if (data) {
+      
+      const nhsData: any = await response.json();
+      
+      // Extract address components
+      const location = nhsData.Organisation?.GeoLoc?.Location;
+      const addressParts = [
+        location?.AddrLn1,
+        location?.AddrLn2,
+        location?.Town,
+        location?.County
+      ].filter(Boolean);
+      
+      const data = {
+        odsCode: nhsData.Organisation?.OrgId?.extension || odsCode.toUpperCase(),
+        name: nhsData.Organisation?.Name || '',
+        address: addressParts.join(', '),
+        postcode: location?.PostCode || ''
+      };
+      
       res.json({ success: true, data });
-    } else {
-      res.status(404).json({ success: false, message: 'ODS code not found. You can enter details manually.' });
+    } catch (error) {
+      console.error('ODS lookup error:', error);
+      res.status(500).json({ 
+        success: false, 
+        message: 'Error fetching ODS data' 
+      });
     }
   });
 
