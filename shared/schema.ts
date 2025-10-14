@@ -84,10 +84,13 @@ export const sites = pgTable("sites", {
   orgId: varchar("org_id").notNull().references(() => orgs.id),
   odsCode: text("ods_code").notNull(),
   name: text("name").notNull(),
+  address: text("address"),
   postcode: text("postcode"),
   icbCode: text("icb_code"),
   pcnCode: text("pcn_code"),
   listSize: integer("list_size"),
+  imdDecile: integer("imd_decile"),
+  isManual: boolean("is_manual").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -142,6 +145,16 @@ export const connectors = pgTable("connectors", {
   status: connectorStatusEnum("status").notNull(),
   lastRefreshAt: timestamp("last_refresh_at"),
   nextRefreshAt: timestamp("next_refresh_at"),
+  metadata: json("metadata"),
+});
+
+export const dataPoints = pgTable("data_points", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").notNull().references(() => sites.id),
+  connectorType: connectorTypeEnum("connector_type").notNull(),
+  weekStart: timestamp("week_start").notNull(),
+  metrics: json("metrics").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const baselines = pgTable("baselines", {
@@ -387,6 +400,8 @@ export const insertVendorEvaluationSchema = createInsertSchema(vendorEvaluations
 export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true });
 export const insertTemplateSchema = createInsertSchema(templates).omit({ id: true });
 export const insertSafetyCaseSchema = createInsertSchema(safetyCases).omit({ id: true });
+export const insertConnectorSchema = createInsertSchema(connectors).omit({ id: true });
+export const insertDataPointSchema = createInsertSchema(dataPoints).omit({ id: true, createdAt: true });
 
 // Auth-specific validation schemas
 export const registerSchema = z.object({
@@ -422,3 +437,8 @@ export type SafetyCase = typeof safetyCases.$inferSelect;
 export type Incident = typeof incidents.$inferSelect;
 export type CSRM = typeof csrms.$inferSelect;
 export type Decision = typeof decisions.$inferSelect;
+export type Connector = typeof connectors.$inferSelect;
+export type DataPoint = typeof dataPoints.$inferSelect;
+export type InsertSite = z.infer<typeof insertSiteSchema>;
+export type InsertConnector = z.infer<typeof insertConnectorSchema>;
+export type InsertDataPoint = z.infer<typeof insertDataPointSchema>;

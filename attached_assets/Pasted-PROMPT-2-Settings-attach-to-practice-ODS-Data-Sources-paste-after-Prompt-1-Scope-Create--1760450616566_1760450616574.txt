@@ -1,0 +1,74 @@
+PROMPT 2 — Settings + attach to practice (ODS) + Data Sources (paste after Prompt 1)
+
+Scope
+
+Create a proper Settings area and first-run Setup Wizard.
+
+Onboarding flow to attach to a practice by ODS code.
+
+Configure Data Sources (On / Manual / Off) with uploads and refresh.
+
+Build
+
+Route /app/settings (admins only) with tabs:
+Organisation • Sites • Data Sources • Users & Roles • Notifications • Branding • Privacy
+
+Attach to practice: add ODS code → lookup org basics (name, address, parent PCN/ICB, list size). If lookup fails, allow manual entry; mark as “manual”.
+
+Sites tab: table of sites with ODS, name, address, postcode, IMD decile; actions: Refresh ODS, Remove.
+
+Data Sources tab: card per connector with:
+
+Mode selector: On / Manual / Off
+
+Status chip: OK / Manual / Off
+
+Last refresh and Refresh now
+
+If Manual, show upload control, parse CSV, preview, save
+
+Connectors to implement now:
+
+GPAD (appointments; online %)
+CSV: week_start,site_ods,total_appts,online_appts
+
+NHS_APP (% registered)
+CSV: week_start,site_ods,registered_pct
+
+QOF (single score for MVP)
+
+FFT (% recommend)
+
+GPPS (one access score)
+
+IMD (derive decile from postcode; if not possible, allow manual)
+
+Setup Wizard (first login if no sites):
+Step 1: Add ODS → Step 2: Pick data sources + modes → Step 3: Preview sample → Finish
+After finish, redirect to /app/overview.
+
+Brand parity
+
+Settings pages must visually match the landing site: Inter font, brand gradient accents, card borders with gradient hairline, 12px radius, 200ms hovers.
+
+Empty states
+
+If no sites: “Add your ODS code to get started” + button to Sites.
+
+If a connector is Off or has no data: show “Set up” badge on related dashboard cards linking here.
+
+Done when
+
+I can add a site by ODS; the lookup fills name/address (or I can enter them manually if lookup fails).
+
+I can set GPAD to Manual, upload a CSV, see a preview, save, and the connector shows Last refresh.
+
+The Setup Wizard runs end-to-end and returns me to /app/overview.
+
+Dashboard cards read from stored connector data (or show “Demo” badge if truly empty).
+
+Test IDs
+
+settings-page, settings-tabs, sites-table, add-ods, refresh-ods,
+connectors-card-gpad, connector-mode, connector-upload, connector-refresh,
+wizard-step-1, wizard-step-2, wizard-step-3, wizard-finish.
