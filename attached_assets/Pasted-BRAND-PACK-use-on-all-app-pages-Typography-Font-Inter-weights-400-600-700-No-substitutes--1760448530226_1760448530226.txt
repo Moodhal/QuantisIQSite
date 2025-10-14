@@ -1,0 +1,87 @@
+BRAND PACK (use on all /app pages)
+
+Typography
+
+Font: Inter (weights 400, 600, 700). No substitutes.
+
+Headings tight tracking; comfortable line-height for body.
+
+Colors
+
+Primary indigo: #3E4DE5
+
+Accent cyan: #00C6C6
+
+Off-white background: #F9FAFB
+
+Charcoal text: #222222
+
+Greys: use Tailwind slate (e.g., slate-700/500/200).
+
+Gradient accents: indigo → cyan (top-left to bottom-right).
+
+Components
+
+Cards: 12px radius, soft shadow, 1px gradient hairline (indigo→cyan) on border, 200ms ease on hover (slight lift + glow).
+
+Buttons: brand gradient fill (indigo→cyan), white text; hover = subtle inner glow.
+
+Charts: clean axes, no garish colors; labels in slate-600.
+
+Motion
+
+Fade-up on first render; 200ms transitions. Respect reduced-motion.
+
+Layout
+
+24px grid spacing; 16px card gutters; 3-col desktop, 2-col tablet, 1-col mobile.
+
+Logo
+
+Use the provided QuantisIQ mark; do not invert or recolor the triangle. Only the text color may adapt for contrast.
+
+QA (visual)
+
+Compare /app/home header and button styles to the landing page: paddings, font, and gradient must feel identical.
+
+PROMPT 1 — App shell, Q-stages, and tutorial system (paste after the Global Preamble + Brand Pack)
+
+Scope
+
+Rebuild the /app shell with brand parity.
+
+Add Q-Stage tracker: Query • Quantify • Quote • Quickstart • Quality (always visible in /app).
+
+Add guided tours (coachmarks) and helpful empty states.
+
+Build
+
+Header: logo (small), Org/Site switcher, global search, notifications, user menu.
+
+Below header: Q-Stage tracker with % complete per stage.
+
+Left nav (collapsible): Overview • Practice Profile • People & Roles • Access & Triage • Communications • Recall • Workflow & Docs • AI Reception • Governance & Safety • Deep Dive & Vendors • Plan & Progress • Quality • Files • Settings.
+
+Tours: page-level intro (“What this page is for”), step bubbles, “Show me” buttons. Persist tour_seen per user/page.
+
+Empty states: short explainer + primary next step (e.g., “Add ODS code” → link to Settings).
+
+UX rules
+
+Cards: title, primary metric, tiny sparkline, subtle RAG chip, “View details →” footer.
+
+Keyboard accessible; focus rings; Enter/Space activates.
+
+Done when
+
+/app/* pages render with exact brand (font, colors, gradients) that match the landing site.
+
+Q-Stage tracker visible across /app and reads its progress from simple stage flags stored per project/org (seed values OK).
+
+Tour on /app/overview shows 3 steps and persists completion.
+
+No visual regressions to the public site.
+
+Test IDs
+
+app-shell, app-header, leftnav, breadcrumbs, qstage-tracker, tour-trigger, tour-step-1, tour-step-2, tour-step-3.

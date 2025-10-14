@@ -325,4 +325,22 @@
   .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
     inset: -1px;
   }
+
+  /* Branded card with gradient border */
+  .card-brand {
+    @apply rounded-xl shadow-md border border-transparent bg-card;
+    background-image: linear-gradient(white, white), linear-gradient(135deg, #3E4DE5, #00C6C6);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    transition: all 200ms ease;
+  }
+
+  .dark .card-brand {
+    background-image: linear-gradient(hsl(var(--card)), hsl(var(--card))), linear-gradient(135deg, #3E4DE5, #00C6C6);
+  }
+
+  .card-brand:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -4px rgba(62, 77, 229, 0.2), 0 4px 8px -4px rgba(0, 198, 198, 0.15);
+  }
 }
