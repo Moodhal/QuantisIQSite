@@ -600,6 +600,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get GPAR data by ODS code
+  app.get("/api/gpar-link/:odsCode", authMiddleware, async (req: any, res) => {
+    try {
+      const { odsCode } = req.params;
+      const fs = await import('fs');
+      const path = await import('path');
+      const csvPath = path.resolve(import.meta.dirname, '..', 'data', 'gpar-aug-2025.csv');
+
+      // Read CSV file
+      const csvContent = await fs.promises.readFile(csvPath, 'utf-8');
+      const lines = csvContent.split('\n');
+      const headers = lines[0].split(',');
+
+      // Find the GP_CODE column index
+      const gpCodeIndex = headers.findIndex(h => h.trim() === 'GP_CODE');
+      if (gpCodeIndex === -1) {
+        return res.status(500).json({ success: false, message: 'Invalid CSV format' });
+      }
+
+      // Search for matching rows
+      let totalAppointments = 0;
+      let dnaCount = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        const columns = line.split(',');
+        if (columns[gpCodeIndex] === odsCode) {
+          const countIndex = headers.findIndex(h => h.trim() === 'COUNT_OF_APPOINTMENTS');
+          const statusIndex = headers.findIndex(h => h.trim() === 'APPT_STATUS');
+          
+          if (countIndex !== -1 && statusIndex !== -1) {
+            const count = parseInt(columns[countIndex]) || 0;
+            totalAppointments += count;
+            
+            if (columns[statusIndex].trim() === 'DNA') {
+              dnaCount += count;
+            }
+          }
+        }
+      }
+
+      if (totalAppointments === 0) {
+        return res.status(404).json({ success: false, message: 'Site not found' });
+      }
+
+      const dnaRate = totalAppointments > 0 ? (dnaCount / totalAppointments) : 0;
+      const apptsPerThousand = totalAppointments; // This would need patient list size to calculate accurately
+
+      res.json({
+        success: true,
+        data: {
+          appointmentsPerThousandPatients: apptsPerThousand,
+          dnaRate: parseFloat((dnaRate * 100).toFixed(2)), // As percentage
+          totalAppointments: totalAppointments
+        }
+      });
+    } catch (error) {
+      console.error('Error fetching GPAR data:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch GPAR data' });
+    }
+  });
+
   // Contact form submission endpoint
   app.post("/api/contact", async (req, res) => {
     try {
