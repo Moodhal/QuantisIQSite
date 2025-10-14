@@ -62,6 +62,15 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
 - **Multi-tenancy**: Designed to support multiple organizations with data isolation at the storage layer.
 - **Dashboard**: Role-aware metrics cards (Sites, Programmes, Hazards, Vendors), DCB0160 compliance tracking, quick actions panel for governance workflows, and real-time data from the seeded database.
 - **Content Structure**: Homepage sections include Header, Hero, About, Services, Platform, Our Experience, Insights, Governance Flow, FAQ, Contact, and Footer. Standalone pages for Login, Platform overview, Case Studies, and Insights articles.
+- **App Shell Architecture** (October 14, 2025):
+    - **AppShell Component**: Consistent layout across all /app routes with branded header, collapsible left navigation, breadcrumbs, and Q-Stage tracker (Query→Quantify→Quote→Quickstart→Quality)
+    - **Header Components**: QuantisIQ logo, org/site switcher, global search, notifications bell, and user menu with settings/logout
+    - **Left Navigation**: 13 sections organized into Practice Management, Operations, Governance, and Settings groups
+    - **Branded Cards**: `.card-brand` CSS utility class applying 12px border radius, 1px gradient border (indigo→cyan), soft shadow, 200ms transitions, and hover effects (lift + glow)
+    - **Tour System**: Interactive onboarding with coachmarks, localStorage persistence (tour_seen_overview), and manual replay capability
+    - **13 App Pages**: Overview, Practice Profile, People & Roles, Access & Triage, Communications, Recall, Workflow & Docs, AI Reception, Governance & Safety, Deep Dive & Vendors, Plan & Progress, Quality, Files, Settings
+    - **Empty States**: Gradient icon backgrounds, helpful messages, and actionable CTAs (no mock data warnings)
+    - **Brand Parity**: Strict adherence to Inter font (400/600/700), exact colors (#3E4DE5, #00C6C6, #F9FAFB, #222222), 12px radius, gradient borders on all cards
 
 ## External Dependencies
 - **Database**: PostgreSQL database managed by Neon for persistent data storage, utilizing WebSocket connection pooling.
