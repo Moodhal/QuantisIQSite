@@ -3,7 +3,7 @@ import {
   type PlatformUser, type Programme, type Hazard, type VendorEvaluation, type AuthToken,
   type Site, type InsertSite, type Connector, type InsertConnector, type DataPoint, type InsertDataPoint,
   users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens,
-  connectors, dataPoints, baselines
+  connectors, dataPoints, baselines, dpias, dtacEvidence, safetyCases, incidents
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, isNull } from "drizzle-orm";
@@ -147,6 +147,13 @@ export class DbStorage implements IStorage {
     await db.delete(dataPoints).where(eq(dataPoints.siteId, siteId));
     await db.delete(connectors).where(eq(connectors.siteId, siteId));
     await db.delete(baselines).where(eq(baselines.siteId, siteId));
+    await db.delete(dpias).where(eq(dpias.siteId, siteId));
+    await db.delete(dtacEvidence).where(eq(dtacEvidence.siteId, siteId));
+    await db.delete(safetyCases).where(eq(safetyCases.siteId, siteId));
+    await db.delete(incidents).where(eq(incidents.siteId, siteId));
+    await db.delete(hazards).where(eq(hazards.siteId, siteId));
+    await db.delete(vendorEvaluations).where(eq(vendorEvaluations.siteId, siteId));
+    await db.delete(programmes).where(eq(programmes.siteId, siteId));
   }
 
   async deleteSite(id: string): Promise<void> {
