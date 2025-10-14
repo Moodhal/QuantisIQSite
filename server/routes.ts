@@ -473,7 +473,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ success: false, message: 'Site not found' });
       }
 
+      // Delete related records first to avoid foreign key constraint violations
+      await storage.deleteSiteRelatedData(site.id);
       await storage.deleteSite(site.id);
+      
       res.json({ success: true });
     } catch (error) {
       console.error('Error deleting site:', error);

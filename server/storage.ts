@@ -3,7 +3,7 @@ import {
   type PlatformUser, type Programme, type Hazard, type VendorEvaluation, type AuthToken,
   type Site, type InsertSite, type Connector, type InsertConnector, type DataPoint, type InsertDataPoint,
   users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens,
-  connectors, dataPoints
+  connectors, dataPoints, baselines
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, isNull } from "drizzle-orm";
@@ -40,6 +40,7 @@ export interface IStorage {
   getSiteByOdsCode(odsCode: string, orgId: string): Promise<Site | undefined>;
   createSite(site: InsertSite): Promise<Site>;
   updateSite(id: string, updates: Partial<Site>): Promise<Site>;
+  deleteSiteRelatedData(siteId: string): Promise<void>;
   deleteSite(id: string): Promise<void>;
   
   // Connectors
@@ -139,6 +140,13 @@ export class DbStorage implements IStorage {
       .where(eq(sites.id, id))
       .returning();
     return result[0];
+  }
+
+  async deleteSiteRelatedData(siteId: string): Promise<void> {
+    // Delete all related data that references this site (in correct order to avoid FK violations)
+    await db.delete(dataPoints).where(eq(dataPoints.siteId, siteId));
+    await db.delete(connectors).where(eq(connectors.siteId, siteId));
+    await db.delete(baselines).where(eq(baselines.siteId, siteId));
   }
 
   async deleteSite(id: string): Promise<void> {
