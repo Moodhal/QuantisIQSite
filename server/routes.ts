@@ -377,6 +377,197 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true, data: sites });
   });
 
+  // ODS lookup (mock for now - in production would call NHS ODS API)
+  app.get("/api/ods-lookup/:odsCode", authMiddleware, async (req: any, res) => {
+    const { odsCode } = req.params;
+    
+    // Mock ODS data - in production, this would call the NHS ODS API
+    const mockData: Record<string, any> = {
+      'A12345': {
+        odsCode: 'A12345',
+        name: 'Test Surgery',
+        address: '123 High Street, London',
+        postcode: 'SW1A 1AA',
+        icbCode: 'QOQ',
+        pcnCode: 'U12345',
+        listSize: 8500,
+        imdDecile: 5
+      }
+    };
+
+    const data = mockData[odsCode.toUpperCase()];
+    
+    if (data) {
+      res.json({ success: true, data });
+    } else {
+      res.status(404).json({ success: false, message: 'ODS code not found. You can enter details manually.' });
+    }
+  });
+
+  // Create site
+  app.post("/api/sites", authMiddleware, async (req: any, res) => {
+    try {
+      const site = await storage.createSite({
+        ...req.body,
+        orgId: req.user.orgId
+      });
+      res.json({ success: true, data: site });
+    } catch (error) {
+      console.error('Error creating site:', error);
+      res.status(500).json({ success: false, message: 'Failed to create site' });
+    }
+  });
+
+  // Update site
+  app.put("/api/sites/:id", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify site belongs to user's org
+      const site = await storage.getSiteById(req.params.id);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ success: false, message: 'Site not found' });
+      }
+
+      const updated = await storage.updateSite(req.params.id, req.body);
+      res.json({ success: true, data: updated });
+    } catch (error) {
+      console.error('Error updating site:', error);
+      res.status(500).json({ success: false, message: 'Failed to update site' });
+    }
+  });
+
+  // Delete site
+  app.delete("/api/sites/:id", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify site belongs to user's org
+      const site = await storage.getSiteById(req.params.id);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ success: false, message: 'Site not found' });
+      }
+
+      await storage.deleteSite(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting site:', error);
+      res.status(500).json({ success: false, message: 'Failed to delete site' });
+    }
+  });
+
+  // Get connectors for a site
+  app.get("/api/sites/:siteId/connectors", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify site belongs to user's org
+      const site = await storage.getSiteById(req.params.siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ success: false, message: 'Site not found' });
+      }
+
+      const connectors = await storage.getConnectorsBySite(req.params.siteId);
+      res.json({ success: true, data: connectors });
+    } catch (error) {
+      console.error('Error fetching connectors:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch connectors' });
+    }
+  });
+
+  // Create or update connector
+  app.post("/api/sites/:siteId/connectors", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify site belongs to user's org
+      const site = await storage.getSiteById(req.params.siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ success: false, message: 'Site not found' });
+      }
+
+      // Check if connector already exists
+      const existing = await storage.getConnector(req.params.siteId, req.body.type);
+      
+      if (existing) {
+        // Update existing
+        const updated = await storage.updateConnector(existing.id, {
+          status: req.body.status,
+          metadata: req.body.metadata,
+          lastRefreshAt: req.body.status === 'MANUAL' ? new Date() : existing.lastRefreshAt
+        });
+        res.json({ success: true, data: updated });
+      } else {
+        // Create new
+        const connector = await storage.createConnector({
+          siteId: req.params.siteId,
+          type: req.body.type,
+          status: req.body.status,
+          metadata: req.body.metadata,
+          lastRefreshAt: req.body.status === 'MANUAL' ? new Date() : null,
+          nextRefreshAt: null
+        });
+        res.json({ success: true, data: connector });
+      }
+    } catch (error) {
+      console.error('Error creating connector:', error);
+      res.status(500).json({ success: false, message: 'Failed to create connector' });
+    }
+  });
+
+  // Upload data to connector
+  app.post("/api/connectors/:id/upload", authMiddleware, async (req: any, res) => {
+    try {
+      // Get connector and verify access
+      const connector = await storage.getConnector(req.body.siteId, req.body.connectorType);
+      if (!connector || connector.id !== req.params.id) {
+        return res.status(404).json({ success: false, message: 'Connector not found' });
+      }
+
+      // Verify site belongs to user's org
+      const site = await storage.getSiteById(connector.siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+
+      // Parse CSV data and create data points
+      const dataPoints = req.body.dataPoints.map((point: any) => ({
+        siteId: connector.siteId,
+        connectorType: connector.type,
+        weekStart: new Date(point.week_start || point.weekStart),
+        metrics: {
+          ...point,
+          week_start: undefined,
+          weekStart: undefined,
+          site_ods: undefined
+        }
+      }));
+
+      await storage.bulkCreateDataPoints(dataPoints);
+
+      // Update connector last refresh
+      await storage.updateConnector(connector.id, {
+        lastRefreshAt: new Date()
+      });
+
+      res.json({ success: true, count: dataPoints.length });
+    } catch (error) {
+      console.error('Error uploading data:', error);
+      res.status(500).json({ success: false, message: 'Failed to upload data' });
+    }
+  });
+
+  // Get data points for a connector
+  app.get("/api/sites/:siteId/data/:connectorType", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify site belongs to user's org
+      const site = await storage.getSiteById(req.params.siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ success: false, message: 'Site not found' });
+      }
+
+      const limit = parseInt(req.query.limit as string) || 100;
+      const dataPoints = await storage.getDataPoints(req.params.siteId, req.params.connectorType, limit);
+      
+      res.json({ success: true, data: dataPoints });
+    } catch (error) {
+      console.error('Error fetching data points:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch data' });
+    }
+  });
+
   // Contact form submission endpoint
   app.post("/api/contact", async (req, res) => {
     try {
