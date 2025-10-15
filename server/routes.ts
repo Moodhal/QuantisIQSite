@@ -153,6 +153,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ ok: false, message: "Invalid credentials" });
       }
 
+      // Check if 2FA is enabled
+      if (user.twoFactorEnabled && user.twoFactorSecret) {
+        const { totpCode } = req.body;
+
+        if (!totpCode) {
+          // 2FA required but code not provided
+          return res.status(200).json({ 
+            ok: false, 
+            require2FA: true,
+            message: "2FA code required" 
+          });
+        }
+
+        // Verify TOTP code
+        const { TOTP } = await import('otpauth');
+        const totp = new TOTP({
+          issuer: 'QuantisIQ',
+          label: user.email,
+          algorithm: 'SHA1',
+          digits: 6,
+          period: 30,
+          secret: user.twoFactorSecret
+        });
+
+        const delta = totp.validate({ token: totpCode, window: 1 });
+
+        if (delta === null) {
+          return res.status(401).json({ 
+            ok: false, 
+            require2FA: true,
+            message: "Invalid 2FA code" 
+          });
+        }
+      }
+
       // Reset failed attempts on successful login
       if (user.failedLoginAttempts > 0 || user.lockedUntil) {
         await storage.updatePlatformUser(user.id, { 
@@ -167,7 +202,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       req.session.orgId = user.orgId;
 
       // Don't send password hash to client
-      const { passwordHash: _, ...userWithoutPassword } = user;
+      const { passwordHash: _, twoFactorSecret: __, ...userWithoutPassword } = user;
 
       res.json({
         ok: true,
@@ -357,6 +392,199 @@ export async function registerRoutes(app: Express): Promise<Server> {
     };
     next();
   };
+
+  // Update profile (name)
+  app.put("/api/auth/profile", authMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.session.userId;
+      const { name } = req.body;
+
+      if (!name || name.trim().length < 2) {
+        return res.status(400).json({ ok: false, message: "Name must be at least 2 characters" });
+      }
+
+      await storage.updatePlatformUser(userId, { name: name.trim() });
+
+      res.json({
+        ok: true,
+        message: "Profile updated successfully"
+      });
+    } catch (error) {
+      console.error("Profile update error:", error);
+      res.status(500).json({ ok: false, message: "Profile update failed" });
+    }
+  });
+
+  // Change password
+  app.post("/api/auth/change-password", authMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.session.userId;
+      const { currentPassword, newPassword } = req.body;
+
+      if (!currentPassword || !newPassword) {
+        return res.status(400).json({ ok: false, message: "Current and new passwords are required" });
+      }
+
+      if (newPassword.length < 8) {
+        return res.status(400).json({ ok: false, message: "New password must be at least 8 characters" });
+      }
+
+      const user = await storage.getPlatformUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ ok: false, message: "User not found" });
+      }
+
+      // Verify current password
+      const passwordValid = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!passwordValid) {
+        return res.status(401).json({ ok: false, message: "Current password is incorrect" });
+      }
+
+      // Hash new password with bcrypt cost 12
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+
+      // Update password
+      await storage.updatePlatformUser(userId, { passwordHash });
+
+      res.json({
+        ok: true,
+        message: "Password changed successfully"
+      });
+    } catch (error) {
+      console.error("Password change error:", error);
+      res.status(500).json({ ok: false, message: "Password change failed" });
+    }
+  });
+
+  // 2FA: Setup (generate secret and QR code)
+  app.post("/api/auth/2fa/setup", authMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.session.userId;
+      const user = await storage.getPlatformUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ ok: false, message: "User not found" });
+      }
+
+      // Import OTPAuth
+      const { TOTP } = await import('otpauth');
+
+      // Generate new secret
+      const secret = new TOTP({
+        issuer: 'QuantisIQ',
+        label: user.email,
+        algorithm: 'SHA1',
+        digits: 6,
+        period: 30
+      });
+
+      // Store secret temporarily (not enabled yet)
+      await storage.updatePlatformUser(userId, {
+        twoFactorSecret: secret.secret.base32
+      });
+
+      // Generate QR code URL
+      const otpauthUrl = secret.toString();
+
+      res.json({
+        ok: true,
+        secret: secret.secret.base32,
+        qrCodeUrl: otpauthUrl
+      });
+    } catch (error) {
+      console.error("2FA setup error:", error);
+      res.status(500).json({ ok: false, message: "2FA setup failed" });
+    }
+  });
+
+  // 2FA: Enable (verify code and enable)
+  app.post("/api/auth/2fa/enable", authMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.session.userId;
+      const { code } = req.body;
+
+      if (!code) {
+        return res.status(400).json({ ok: false, message: "Code is required" });
+      }
+
+      const user = await storage.getPlatformUser(userId);
+      
+      if (!user || !user.twoFactorSecret) {
+        return res.status(400).json({ ok: false, message: "2FA not set up" });
+      }
+
+      // Import OTPAuth
+      const { TOTP } = await import('otpauth');
+
+      // Verify the code
+      const totp = new TOTP({
+        issuer: 'QuantisIQ',
+        label: user.email,
+        algorithm: 'SHA1',
+        digits: 6,
+        period: 30,
+        secret: user.twoFactorSecret
+      });
+
+      const delta = totp.validate({ token: code, window: 1 });
+
+      if (delta === null) {
+        return res.status(400).json({ ok: false, message: "Invalid code" });
+      }
+
+      // Enable 2FA
+      await storage.updatePlatformUser(userId, {
+        twoFactorEnabled: true
+      });
+
+      res.json({
+        ok: true,
+        message: "2FA enabled successfully"
+      });
+    } catch (error) {
+      console.error("2FA enable error:", error);
+      res.status(500).json({ ok: false, message: "2FA enable failed" });
+    }
+  });
+
+  // 2FA: Disable
+  app.post("/api/auth/2fa/disable", authMiddleware, async (req: any, res) => {
+    try {
+      const userId = req.session.userId;
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ ok: false, message: "Password is required" });
+      }
+
+      const user = await storage.getPlatformUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ ok: false, message: "User not found" });
+      }
+
+      // Verify password
+      const passwordValid = await bcrypt.compare(password, user.passwordHash);
+      if (!passwordValid) {
+        return res.status(401).json({ ok: false, message: "Invalid password" });
+      }
+
+      // Disable 2FA and remove secret
+      await storage.updatePlatformUser(userId, {
+        twoFactorEnabled: false,
+        twoFactorSecret: null
+      });
+
+      res.json({
+        ok: true,
+        message: "2FA disabled successfully"
+      });
+    } catch (error) {
+      console.error("2FA disable error:", error);
+      res.status(500).json({ ok: false, message: "2FA disable failed" });
+    }
+  });
 
   app.get("/api/programmes", authMiddleware, async (req: any, res) => {
     const programmes = await storage.getAllProgrammes(req.user.orgId);

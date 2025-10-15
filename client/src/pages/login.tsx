@@ -17,6 +17,8 @@ export default function LoginPage() {
   // Login state
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [require2FA, setRequire2FA] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Register state
@@ -48,23 +50,40 @@ export default function LoginPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+        body: JSON.stringify({ 
+          email: loginEmail, 
+          password: loginPassword,
+          ...(totpCode && { totpCode })
+        }),
       });
 
       const data = await response.json();
 
-      if (!response.ok) {
+      // Check if 2FA is required
+      if (data.require2FA) {
+        setRequire2FA(true);
+        toast({
+          title: "2FA Required",
+          description: data.message || "Please enter your 6-digit code from your authenticator app",
+        });
+        return;
+      }
+
+      if (!data.ok) {
         toast({
           variant: "destructive",
           title: "Login failed",
           description: data.message || 'Invalid credentials',
         });
+        // Reset 2FA state on error
+        setRequire2FA(false);
+        setTotpCode("");
       } else {
         toast({
           title: "Welcome back!",
           description: "Redirecting to dashboard...",
         });
-        setTimeout(() => setLocation('/app/home'), 500);
+        setTimeout(() => setLocation('/discover/overview'), 500);
       }
     } catch (error) {
       toast({
@@ -320,6 +339,28 @@ export default function LoginPage() {
                           required
                         />
                       </div>
+
+                      {require2FA && (
+                        <div>
+                          <label htmlFor="totp-code" className="block text-sm font-medium text-foreground mb-2">
+                            2FA Code
+                          </label>
+                          <Input
+                            id="totp-code"
+                            type="text"
+                            value={totpCode}
+                            onChange={(e) => setTotpCode(e.target.value)}
+                            placeholder="000000"
+                            maxLength={6}
+                            className="w-full"
+                            data-testid="input-totp-code"
+                            required
+                          />
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Enter the 6-digit code from your authenticator app
+                          </p>
+                        </div>
+                      )}
 
                       <Button
                         type="submit"
