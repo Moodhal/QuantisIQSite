@@ -46,13 +46,14 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
         - `POST /api/auth/reset-password` - Password reset with token
         - `GET /api/auth/verify` - Email verification
     - Protected endpoints for `/api/programmes`, `/api/hazards`, `/api/vendors`, `/api/sites` with multi-tenant data isolation and role-based access control (ORG_ADMIN, CSO, GOV_LEAD, SERVICE_MANAGER, VIEWER, AUDITOR).
-- **Data Modeling**: Comprehensive data model including Organizations, Sites, Users (with auth fields: passwordHash, emailVerifiedAt, failedLoginAttempts, lockedUntil), Auth Tokens (for verification/reset), Programmes (Cervical Screening, Childhood Immunisations), Governance (Hazards, CSRMs, Safety Files, DPIAs, DTAC), Deep Dive (Vendor evaluations), and Content (Templates).
+- **Data Modeling**: Comprehensive data model including Organizations, Sites (with pcnName/icbName for manual override), Users (with auth fields: passwordHash, emailVerifiedAt, failedLoginAttempts, lockedUntil, twoFactorSecret, twoFactorEnabled), Auth Tokens (for verification/reset), Programmes (Cervical Screening, Childhood Immunisations), Governance (Hazards, CSRMs, Safety Files, DPIAs, DTAC), Deep Dive (Vendor evaluations), and Content (Templates).
 - **Security**: 
     - **Session-based authentication** with HttpOnly cookies (express-session + connect-pg-simple)
     - **bcrypt cost 12** for password hashing with constant-time comparison
     - **Rate limiting**: 5 login attempts per minute per IP
     - **Account lockout**: 10 failed attempts locks account for 15 minutes
     - **Token security**: Email verification tokens (7 days), password reset tokens (1 hour)
+    - **2FA/TOTP**: OTPAuth-based TOTP (SHA1, 6 digits, 30s period, ±1 window), QR code generation, login enforcement, password-required disable
     - Protected API routes with auth middleware and multi-tenant isolation
 - **Validation**: Zod schemas for request validation.
 - **Error Handling**: Comprehensive error handling with user-friendly messages.
@@ -85,6 +86,18 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
         - `DELETE /api/sites/:id` - Remove site
         - `GET /api/sites/:siteId/connectors` - List connectors
         - `POST /api/sites/:siteId/connectors` - Configure connector
+- **Active Site & 5-D Navigation** (October 15, 2025):
+    - **Active Site Context**: React context-based state management for global active site selection, shared across all pages via `client/src/context/ActiveSiteContext.tsx`
+    - **5-D Navigation Framework**: Restructured AppShell navigation into 5 phases:
+        - **Discover**: Overview, Practice Profile (with Active Site selection & PCN/ICB manual override)
+        - **Design**: People & Roles, Access & Triage Analytics (GPAR integration with Recharts), Communications
+        - **Decide**: Recall, Workflow & Docs, AI Reception
+        - **Deliver**: Governance & Safety, Deep Dive & Vendors
+        - **Drive**: Plan & Progress, Quality, Files
+    - **Scope Selector**: Top-left header component displaying active site's PCN/ICB with toggle between PCN and ICB scope
+    - **PCN/ICB Override**: Sites table includes optional pcnName/icbName fields for manual override when ODS data is incorrect
+    - **GPAR Analytics**: Access & Triage dashboard with CSV-based GPAR data, appointment metrics (Total Appointments, DNA Rate), Recharts visualizations (line charts, bar charts), and data-testid compliance
+    - **Profile Page**: Account management with personal info edit, password change (requires current password), and 2FA/TOTP setup with QR code generation, verification, and login enforcement
 
 ## External Dependencies
 - **Database**: PostgreSQL database managed by Neon for persistent data storage, utilizing WebSocket connection pooling.
