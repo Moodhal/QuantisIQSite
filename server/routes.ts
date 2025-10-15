@@ -444,16 +444,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update site
+  // Update site by ODS code
   app.put("/api/sites/:id", authMiddleware, async (req: any, res) => {
     try {
-      // Verify site belongs to user's org
-      const site = await storage.getSiteById(req.params.id);
-      if (!site || site.orgId !== req.user.orgId) {
+      const odsCode = req.params.id;
+      
+      // Find site by ODS code (verify it belongs to user's org)
+      const site = await storage.getSiteByOdsCode(odsCode, req.user.orgId);
+      
+      if (!site) {
         return res.status(404).json({ success: false, message: 'Site not found' });
       }
 
-      const updated = await storage.updateSite(req.params.id, req.body);
+      const updated = await storage.updateSite(site.id, req.body);
       res.json({ success: true, data: updated });
     } catch (error) {
       console.error('Error updating site:', error);

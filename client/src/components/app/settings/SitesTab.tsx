@@ -7,10 +7,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Plus, RefreshCw, Trash2, Building2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Building2, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-export function SitesTab() {
+interface SitesTabProps {
+  onSetActive?: (site: any) => void;
+  showSetActiveButton?: boolean;
+}
+
+export function SitesTab({ onSetActive, showSetActiveButton = false }: SitesTabProps = {}) {
   const { toast } = useToast();
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [odsCode, setOdsCode] = useState("");
@@ -27,7 +32,7 @@ export function SitesTab() {
     imdDecile: ""
   });
 
-  const { data: sites = [], isLoading } = useQuery({
+  const { data: sites = { data: [] }, isLoading } = useQuery<{ data: any[] }>({
     queryKey: ['/api/sites'],
   });
 
@@ -300,6 +305,18 @@ export function SitesTab() {
                   <TableCell>{site.imdDecile || '-'}</TableCell>
                   <TableCell>
                     <div className="flex gap-2">
+                      {showSetActiveButton && onSetActive && (
+                        <Button 
+                          size="sm" 
+                          variant="default"
+                          onClick={() => onSetActive(site)}
+                          className="bg-gradient-to-r from-[#3E4DE5] to-[#00C6C6] text-white"
+                          data-testid={`button-set-active-${site.odsCode}`}
+                        >
+                          <CheckCircle2 className="h-4 w-4 mr-1" />
+                          Set Active
+                        </Button>
+                      )}
                       <Button size="sm" variant="outline" data-testid="refresh-ods">
                         <RefreshCw className="h-4 w-4" />
                       </Button>

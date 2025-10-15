@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
+import { ScopeSelector } from "@/components/app/ScopeSelector";
 import { 
   Home, Building2, Users, Clock, MessageSquare, Bell as BellIcon, 
   FileText, Workflow, Bot, Shield, Search as SearchIcon, 
@@ -106,24 +107,8 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
             </div>
           </div>
 
-          {/* Org/Site Switcher */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="ml-2 gap-2" data-testid="button-org-switcher">
-                <Building2 className="h-4 w-4" />
-                <span className="hidden md:inline">{user.org?.name || "Select Organization"}</span>
-                <ChevronDown className="h-4 w-4 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64">
-              <DropdownMenuLabel>Organizations</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem>
-                <Building2 className="h-4 w-4 mr-2" />
-                {user.org?.name || "Default Organization"}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {/* Scope Selector */}
+          <ScopeSelector />
 
           {/* Search */}
           <div className="flex-1 max-w-md mx-4 hidden md:block">
