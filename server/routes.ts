@@ -429,7 +429,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ ok: false, message: "New password must be at least 8 characters" });
       }
 
-      const user = await storage.getPlatformUser(userId);
+      const user = await storage.getPlatformUserById(userId);
       
       if (!user) {
         return res.status(404).json({ ok: false, message: "User not found" });
@@ -461,7 +461,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/2fa/setup", authMiddleware, async (req: any, res) => {
     try {
       const userId = req.session.userId;
-      const user = await storage.getPlatformUser(userId);
+      const user = await storage.getPlatformUserById(userId);
       
       if (!user) {
         return res.status(404).json({ ok: false, message: "User not found" });
@@ -508,7 +508,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ ok: false, message: "Code is required" });
       }
 
-      const user = await storage.getPlatformUser(userId);
+      const user = await storage.getPlatformUserById(userId);
       
       if (!user || !user.twoFactorSecret) {
         return res.status(400).json({ ok: false, message: "2FA not set up" });
@@ -558,7 +558,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ ok: false, message: "Password is required" });
       }
 
-      const user = await storage.getPlatformUser(userId);
+      const user = await storage.getPlatformUserById(userId);
       
       if (!user) {
         return res.status(404).json({ ok: false, message: "User not found" });
