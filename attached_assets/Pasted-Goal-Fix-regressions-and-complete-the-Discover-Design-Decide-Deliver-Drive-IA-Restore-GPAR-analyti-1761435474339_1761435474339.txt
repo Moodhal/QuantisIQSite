@@ -1,0 +1,150 @@
+Goal: Fix regressions and complete the Discover/Design/Decide/Deliver/Drive IA. Restore GPAR analytics under Discover, re-add breadcrumbs, reinstate Profile/Settings routing, make Active Site only set via Discover → Practice Profile, and populate Integrations Setup with real upload cards. Also add LD AHC + Care Home QA uploads. No “under construction” text anywhere.
+
+1) Header chips (top progress component)
+- Search the codebase for the strings: "Query", "Quantify", "Quote", "Quickstart", "Quality".
+- Replace with the five stages: Discover, Design, Decide, Deliver, Drive.
+- Ensure each chip is a nav link to the first child of that section:
+  • Discover → /discover/overview
+  • Design   → /design/onboarding
+  • Decide   → /decide/reports-exports
+  • Deliver  → /deliver/workflow-docs-recalls
+  • Drive    → /drive/audits-safety
+
+2) Sidebar + routes: final structure (ensure ALL exist)
+Discover
+  /discover/overview
+  /discover/practice-profile
+  /discover/population-needs
+  /discover/access-triage
+  /discover/people-roles
+Design
+  /design/onboarding
+  /design/integrations
+  /design/notifications
+Decide
+  /decide/reports-exports
+Deliver
+  /deliver/workflow-docs-recalls
+Drive
+  /drive/audits-safety
+  /drive/privacy-security
+Default redirect to /discover/practice-profile.
+
+3) Active Site source-of-truth
+- Keep ActiveSiteContext with shape { odsCode, name, pcnCode?, pcnName?, icbCode?, icbName? }.
+- Persist to localStorage (key: quantisiq_active_site) so it survives refresh.
+- Only allow “Set Active” from /discover/practice-profile (Sites table “Set Active” button).
+- Remove any logic in Integrations page that sets Active Site.
+
+4) Restore breadcrumbs on all Discover pages
+- Ensure pages import and render shared <Breadcrumbs /> like:
+  <Breadcrumbs items={[{ label: "Discover" , href: "/discover/overview"}, { label: "Population & Needs" }]} />
+- Apply to:
+  /discover/access-triage
+  /discover/population-needs
+  /discover/practice-profile
+
+5) Restore GPAR analytics page
+- Route: /discover/access-triage
+- If a previous component existed (GPARMetrics), keep it and re-mount here.
+- Data contract: GET /api/gpar/:odsCode?month=YYYY-MM (alias GET /api/gpar-link/:odsCode to call the same function for backward compatibility).
+- Page behavior: read Active Site; if none, show link to /discover/practice-profile. Include a month picker and slicers (Mode/HCP/Wait). Keep KPI tiles clickable.
+
+6) User menu: Profile & Settings
+- Ensure the top-right account dropdown has:
+  • Profile  → /account/profile
+  • Settings → /design/integrations   (or /settings hub if present)
+  • Logout   → existing
+- If 2FA is present, guard it behind a feature flag SHOW_2FA=false by default so the UI doesn’t prompt when not used; keep the rest of Profile working (name, job title, phone, change password).
+
+7) Integrations Setup (populate, no placeholders)
+- Route: /design/integrations
+- Left column: connectors sections
+  A) Public datasets (read-only):
+     - GPAR (status: using /data/gpar/*.csv)
+     - List size (Patients Registered): /data/listsize/latest.csv
+     - GPPS: /data/gpps/latest.csv
+     Show each with a small “Data path” hint and a “Refresh” button that pings a health endpoint.
+  B) Manual uploads (cards with file inputs, validation, and template link):
+     - Appointments (EMIS/S1)
+     - Telephony (e.g., X-on)
+     - NHS App dashboard
+     - Ardens cohorts:
+       • Housebound/EoL/Care Home
+       • Carers
+       • Veterans
+       • AIS (communication needs)
+       • RADF (reasonable adjustments)
+       • Homelessness
+       • Asylum/Refugee
+       • LD AHC (new)
+       • Care Home QA (new)
+- Right column: “How to export” help with links and 2–3 line instructions per source.
+
+8) Backend endpoints (create/confirm)
+- Public readers:
+  GET /api/gpar/:odsCode?month=YYYY-MM
+  GET /api/gpar/:odsCode/series?months=12
+  GET /api/listsize/:odsCode
+  GET /api/gpps/:odsCode
+  GET /api/ods-parents/:odsCode   (populate and persist pcn/icb fields on site if found)
+- Uploads (validate columns; on error return 400 {missing:[...]}; store keyed by {ODS, Month}):
+  POST /api/uploads/ops/appointments
+  POST /api/uploads/ops/telephony
+  POST /api/uploads/ops/nhsapp
+  POST /api/uploads/ardens/housebound
+  POST /api/uploads/ardens/carers
+  POST /api/uploads/ardens/veterans
+  POST /api/uploads/ardens/ais
+  POST /api/uploads/ardens/radf
+  POST /api/uploads/ardens/homelessness
+  POST /api/uploads/ardens/asylumrefugee
+  POST /api/uploads/ardens/ldahc        # NEW
+  POST /api/uploads/ardens/carehomeqa   # NEW
+- Aggregator:
+  GET /api/population-needs/:odsCode?month=YYYY-MM
+  → returns all cohort aggregates (prevalence, per-1k via list size, IMD/age splits, and cohort vs non-cohort DNA/median wait deltas if appointments are present).
+
+9) CSV schemas (enforce exact columns)
+- Appointments: AppointmentDate, BookedDate, HashedID, ODS, HCPType, Mode, Status, DurationMinutes, SlotType
+- Telephony: Date, OrganisationODS, CallsOffered, CallsAnswered, AvgAnswerTimeSeconds, AbandonRatePct, BusyHourCalls
+- NHS App: Month, OrganisationODS, UniqueUsers, Logins, RepeatPrescriptionsOrdered, MessagesOpened
+- Housebound/EoL/CareHome: HashedID, ODS, CohortFlags, Age, Sex, PostcodePrefix, IMDDecile, DateFirstFlagged
+- Carers: HashedID, ODS, IsCarer, CarerType, CarerHealthCheckDate, FluVaccineDate
+- Veterans: HashedID, ODS, IsVeteran, FamilyOfForces, MHProblemCodePresent
+- AIS: HashedID, ODS, AISRecorded, PreferredLanguage, InterpreterRequired, FormatNeeds, OnlineAccessActive, UsesNHSApp, LastReviewedDate
+- RADF: HashedID, ODS, RAScreened, RAFlagEnabled, KeyAdjustments, Impairments, LastReviewedDate
+- Homelessness: HashedID, ODS, IsHomeless, Setting, LastContactDate
+- Asylum/Refugee: HashedID, ODS, IsAsylumOrRefugee, PreferredLanguage, InterpreterRequired, VaccinationCatchUpNeeded, LastAssessmentDate
+- LD AHC (NEW): HashedID, ODS, OnLDRegister, LastAHCDate, NextAHCDueDate, RAFlagEnabled, CompletedWithin12m
+- Care Home QA (NEW): HashedID, ODS, CareHomeName, FrailtyLevel, HasACPCoded, LastMedicationReviewDate, HasDNAR, LastEoLReviewDate
+
+10) Discover → Population & Needs page
+- Read Active Site; if none, show a button that navigates to /discover/practice-profile.
+- Month picker (default latest GPAR month).
+- Tile grid for cohorts (including LD AHC + Care Home QA). Each tile opens a right drawer panel with:
+  • prevalence & per-1,000 (joins list size)
+  • IMD & age splits
+  • if appointments present: DNA% and median wait deltas for cohort vs non-cohort
+  • “Design actions” checklist
+- Right column: upload cards for each cohort + ops with:
+  • file input
+  • “Download CSV template” button (link to /public/templates/*.csv or keep using the existing /mnt/data copies you placed)
+  • 1–2 line export instructions
+
+11) Breadcrumbs and test IDs
+- Every new page should render <Breadcrumbs /> with correct trail.
+- Add data-testid attributes:
+  • header-chips-discover/design/decide/deliver/drive
+  • page-breadcrumbs
+  • access-triage-kpi-total, -dna, etc.
+  • integrations-upload-<slug>
+  • popneeds-tile-<cohort>
+
+12) QA pass
+- Header shows Discover/Design/Decide/Deliver/Drive (no old labels).
+- /discover/practice-profile → “Set Active” works; persists in localStorage; top-left scope shows PCN/ICB from ODS parents.
+- /discover/access-triage → GPAR charts load; tiles clickable; month + slicers work.
+- /discover/population-needs → tiles render; upload cards validate; drawer opens with correct aggregates.
+- /design/integrations → all cards present; no “under construction”.
+- User menu: Profile & Settings routes work.
