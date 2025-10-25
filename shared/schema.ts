@@ -586,6 +586,33 @@ export type CohortAsylumRefugee = typeof cohortAsylumRefugee.$inferSelect;
 export type OpsAppointments = typeof opsAppointments.$inferSelect;
 export type OpsTelephony = typeof opsTelephony.$inferSelect;
 export type OpsNhsApp = typeof opsNhsApp.$inferSelect;
+
+// Cohort insert schemas
+export const insertCohortHouseboundSchema = createInsertSchema(cohortHousebound).omit({ id: true, createdAt: true });
+export const insertCohortCarersSchema = createInsertSchema(cohortCarers).omit({ id: true, createdAt: true });
+export const insertCohortVeteransSchema = createInsertSchema(cohortVeterans).omit({ id: true, createdAt: true });
+export const insertCohortAisSchema = createInsertSchema(cohortAis).omit({ id: true, createdAt: true });
+export const insertCohortRadfSchema = createInsertSchema(cohortRadf).omit({ id: true, createdAt: true });
+export const insertCohortHomelessnessSchema = createInsertSchema(cohortHomelessness).omit({ id: true, createdAt: true });
+export const insertCohortAsylumRefugeeSchema = createInsertSchema(cohortAsylumRefugee).omit({ id: true, createdAt: true });
+
+// Ops insert schemas
+export const insertOpsAppointmentsSchema = createInsertSchema(opsAppointments).omit({ id: true, createdAt: true });
+export const insertOpsTelephonySchema = createInsertSchema(opsTelephony).omit({ id: true, createdAt: true });
+export const insertOpsNhsAppSchema = createInsertSchema(opsNhsApp).omit({ id: true, createdAt: true });
+
+// Cohort and ops insert types
+export type InsertCohortHousebound = z.infer<typeof insertCohortHouseboundSchema>;
+export type InsertCohortCarers = z.infer<typeof insertCohortCarersSchema>;
+export type InsertCohortVeterans = z.infer<typeof insertCohortVeteransSchema>;
+export type InsertCohortAis = z.infer<typeof insertCohortAisSchema>;
+export type InsertCohortRadf = z.infer<typeof insertCohortRadfSchema>;
+export type InsertCohortHomelessness = z.infer<typeof insertCohortHomelessnessSchema>;
+export type InsertCohortAsylumRefugee = z.infer<typeof insertCohortAsylumRefugeeSchema>;
+export type InsertOpsAppointments = z.infer<typeof insertOpsAppointmentsSchema>;
+export type InsertOpsTelephony = z.infer<typeof insertOpsTelephonySchema>;
+export type InsertOpsNhsApp = z.infer<typeof insertOpsNhsAppSchema>;
+
 export type InsertSite = z.infer<typeof insertSiteSchema>;
 export type InsertConnector = z.infer<typeof insertConnectorSchema>;
 export type InsertDataPoint = z.infer<typeof insertDataPointSchema>;

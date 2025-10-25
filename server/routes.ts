@@ -1342,6 +1342,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GET endpoint for aggregated cohort prevalence data
+  app.get("/api/population-needs/:odsCode", authMiddleware, async (req, res) => {
+    try {
+      const { odsCode } = req.params;
+      const { uploadMonth } = req.query;
+
+      // Build query conditions
+      const monthFilter = uploadMonth ? { uploadMonth: uploadMonth as string } : {};
+
+      // Fetch cohort counts in parallel
+      const [
+        houseboundData,
+        carersData,
+        veteransData,
+        aisData,
+        radfData,
+        homelessnessData,
+        asylumRefugeeData,
+      ] = await Promise.all([
+        db.select().from(cohortHousebound).where({ odsCode, ...monthFilter }),
+        db.select().from(cohortCarers).where({ odsCode, ...monthFilter }),
+        db.select().from(cohortVeterans).where({ odsCode, ...monthFilter }),
+        db.select().from(cohortAis).where({ odsCode, ...monthFilter }),
+        db.select().from(cohortRadf).where({ odsCode, ...monthFilter }),
+        db.select().from(cohortHomelessness).where({ odsCode, ...monthFilter }),
+        db.select().from(cohortAsylumRefugee).where({ odsCode, ...monthFilter }),
+      ]);
+
+      // Get list size (would typically come from a list size table or API)
+      // For now, we'll use a default of 10,000 or calculate from unique hashedIds
+      const allHashedIds = new Set([
+        ...houseboundData.map(r => r.hashedId),
+        ...carersData.map(r => r.hashedId),
+        ...veteransData.map(r => r.hashedId),
+        ...aisData.map(r => r.hashedId),
+        ...radfData.map(r => r.hashedId),
+        ...homelessnessData.map(r => r.hashedId),
+        ...asylumRefugeeData.map(r => r.hashedId),
+      ]);
+      
+      const listSize = allHashedIds.size > 0 ? allHashedIds.size : 10000; // Default to 10k if no data
+
+      // Calculate prevalence and per-1k rates
+      const cohorts = {
+        housebound: {
+          count: houseboundData.length,
+          per1k: (houseboundData.length / listSize) * 1000,
+        },
+        carers: {
+          count: carersData.length,
+          per1k: (carersData.length / listSize) * 1000,
+        },
+        veterans: {
+          count: veteransData.length,
+          per1k: (veteransData.length / listSize) * 1000,
+        },
+        ais: {
+          count: aisData.length,
+          per1k: (aisData.length / listSize) * 1000,
+        },
+        radf: {
+          count: radfData.length,
+          per1k: (radfData.length / listSize) * 1000,
+        },
+        homelessness: {
+          count: homelessnessData.length,
+          per1k: (homelessnessData.length / listSize) * 1000,
+        },
+        asylumRefugee: {
+          count: asylumRefugeeData.length,
+          per1k: (asylumRefugeeData.length / listSize) * 1000,
+        },
+      };
+
+      res.json({
+        odsCode,
+        uploadMonth: uploadMonth || 'latest',
+        listSize,
+        cohorts,
+      });
+    } catch (error) {
+      console.error('Population needs data fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch population data', message: String(error) });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

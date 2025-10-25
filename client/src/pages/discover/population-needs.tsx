@@ -30,6 +30,12 @@ export default function PopulationNeedsPage() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
   const [selectedCohort, setSelectedCohort] = useState<string | null>(null);
 
+  // Fetch cohort data for active site
+  const { data: cohortData, isLoading } = useQuery({
+    queryKey: ['/api/population-needs', activeSite?.odsCode, selectedMonth],
+    enabled: !!activeSite?.odsCode,
+  });
+
   // Check if active site is selected
   if (!activeSite) {
     return (
@@ -119,9 +125,22 @@ export default function PopulationNeedsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-sm text-muted-foreground">
-                Click to view details
-              </div>
+              {isLoading ? (
+                <div className="text-sm text-muted-foreground">Loading...</div>
+              ) : cohortData?.cohorts?.[cohort.id] ? (
+                <div className="space-y-1">
+                  <div className="text-2xl font-bold text-foreground">
+                    {cohortData.cohorts[cohort.id].count}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {cohortData.cohorts[cohort.id].per1k.toFixed(1)} per 1,000
+                  </div>
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">
+                  No data - upload CSV to view
+                </div>
+              )}
             </CardContent>
           </Card>
         ))}
