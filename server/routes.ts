@@ -1,12 +1,13 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from "@shared/schema";
+import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, opsAppointments, opsTelephony, opsNhsApp } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import fetch from "node-fetch";
+import { db } from "./db";
 
 const JWT_SECRET = process.env.JWT_SECRET || "quantisiq-dev-secret-key-change-in-production";
 const IS_DEV = process.env.APP_ENV !== "prod" && process.env.NODE_ENV !== "production";
@@ -938,6 +939,406 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         message: "An error occurred while fetching submissions.",
       });
+    }
+  });
+
+  // ============================================================================
+  // CSV UPLOAD ENDPOINTS FOR POPULATION & COHORT DATA
+  // ============================================================================
+
+  const multer = (await import('multer')).default;
+  const { parse: parseCsv } = await import('csv-parse/sync');
+  const upload = multer({ storage: multer.memoryStorage() });
+
+  // Column schemas for validation
+  const columnSchemas: Record<string, string[]> = {
+    housebound: ['HashedID', 'ODS', 'CohortFlags', 'Age', 'Sex', 'PostcodePrefix', 'IMDDecile', 'DateFirstFlagged'],
+    carers: ['HashedID', 'ODS', 'IsCarer', 'CarerType', 'CarerHealthCheckDate', 'FluVaccineDate'],
+    veterans: ['HashedID', 'ODS', 'IsVeteran', 'FamilyOfForces', 'MHProblemCodePresent'],
+    ais: ['HashedID', 'ODS', 'AISRecorded', 'PreferredLanguage', 'InterpreterRequired', 'FormatNeeds', 'OnlineAccessActive', 'UsesNHSApp', 'LastReviewedDate'],
+    radf: ['HashedID', 'ODS', 'RAScreened', 'RAFlagEnabled', 'KeyAdjustments', 'Impairments', 'LastReviewedDate'],
+    homelessness: ['HashedID', 'ODS', 'IsHomeless', 'Setting', 'LastContactDate'],
+    asylumrefugee: ['HashedID', 'ODS', 'IsAsylumOrRefugee', 'PreferredLanguage', 'InterpreterRequired', 'VaccinationCatchUpNeeded', 'LastAssessmentDate'],
+    appointments: ['AppointmentDate', 'BookedDate', 'HashedID', 'ODS', 'HCPType', 'Mode', 'Status', 'DurationMinutes', 'SlotType'],
+    telephony: ['Date', 'OrganisationODS', 'CallsOffered', 'CallsAnswered', 'AvgAnswerTimeSeconds', 'AbandonRatePct', 'BusyHourCalls'],
+    nhsapp: ['Month', 'OrganisationODS', 'UniqueUsers', 'Logins', 'RepeatPrescriptionsOrdered', 'MessagesOpened'],
+  };
+
+  // PII detection patterns (reject if ALLOW_PII not enabled)
+  const piiPatterns = [
+    /\b(name|firstname|lastname|surname|fullname)\b/i,
+    /\b(dob|dateofbirth|birthdate)\b/i,
+    /\b(nhs\s*number|nhsnumber)\b/i,
+  ];
+
+  const validateCsvColumns = (headers: string[], requiredColumns: string[]): string[] => {
+    const missing: string[] = [];
+    for (const col of requiredColumns) {
+      if (!headers.includes(col)) {
+        missing.push(col);
+      }
+    }
+    return missing;
+  };
+
+  const checkForPii = (headers: string[]): boolean => {
+    const allowPii = process.env.ALLOW_PII === 'true';
+    if (allowPii) return false;
+    
+    for (const header of headers) {
+      for (const pattern of piiPatterns) {
+        if (pattern.test(header)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  // Generic CSV upload handler
+  const handleCsvUpload = async (
+    file: Express.Multer.File,
+    cohortType: string,
+    tableName: string,
+    columnMapping: (row: any) => any
+  ) => {
+    const csvContent = file.buffer.toString('utf-8');
+    const records = parseCsv(csvContent, {
+      columns: true,
+      skip_empty_lines: true,
+      trim: true,
+    });
+
+    if (records.length === 0) {
+      throw new Error('CSV file is empty');
+    }
+
+    // Validate columns
+    const headers = Object.keys(records[0]);
+    const requiredColumns = columnSchemas[cohortType];
+    const missing = validateCsvColumns(headers, requiredColumns);
+    
+    if (missing.length > 0) {
+      return { error: 'missing_columns', missing };
+    }
+
+    // Check for PII
+    if (checkForPii(headers)) {
+      return { error: 'pii_detected', message: 'CSV contains PII columns. Set ALLOW_PII=true to upload.' };
+    }
+
+    // Extract month from first row's ODS or use current month
+    const uploadMonth = new Date().toISOString().slice(0, 7); // YYYY-MM format
+
+    // Insert records
+    const mappedRecords = records.map((row: any) => columnMapping({ ...row, uploadMonth }));
+    
+    return { success: true, inserted: mappedRecords.length, uploadMonth };
+  };
+
+  // Ardens Cohort Uploads
+  app.post("/api/uploads/ardens/housebound", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'housebound', 'cohort_housebound', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        cohortFlags: row.CohortFlags,
+        age: row.Age ? parseInt(row.Age) : null,
+        sex: row.Sex,
+        postcodePrefix: row.PostcodePrefix,
+        imdDecile: row.IMDDecile ? parseInt(row.IMDDecile) : null,
+        dateFirstFlagged: row.DateFirstFlagged,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      // Store in database
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortHousebound).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          cohortFlags: row.CohortFlags,
+          age: row.Age ? parseInt(row.Age) : null,
+          sex: row.Sex,
+          postcodePrefix: row.PostcodePrefix,
+          imdDecile: row.IMDDecile ? parseInt(row.IMDDecile) : null,
+          dateFirstFlagged: row.DateFirstFlagged,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Housebound upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
+  app.post("/api/uploads/ardens/carers", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'carers', 'cohort_carers', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        isCarer: row.IsCarer,
+        carerType: row.CarerType,
+        carerHealthCheckDate: row.CarerHealthCheckDate,
+        fluVaccineDate: row.FluVaccineDate,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortCarers).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          isCarer: row.IsCarer,
+          carerType: row.CarerType,
+          carerHealthCheckDate: row.CarerHealthCheckDate,
+          fluVaccineDate: row.FluVaccineDate,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Carers upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
+  app.post("/api/uploads/ardens/veterans", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'veterans', 'cohort_veterans', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        isVeteran: row.IsVeteran,
+        familyOfForces: row.FamilyOfForces,
+        mhProblemCodePresent: row.MHProblemCodePresent,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortVeterans).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          isVeteran: row.IsVeteran,
+          familyOfForces: row.FamilyOfForces,
+          mhProblemCodePresent: row.MHProblemCodePresent,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Veterans upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
+  app.post("/api/uploads/ardens/ais", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'ais', 'cohort_ais', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        aisRecorded: row.AISRecorded,
+        preferredLanguage: row.PreferredLanguage,
+        interpreterRequired: row.InterpreterRequired,
+        formatNeeds: row.FormatNeeds,
+        onlineAccessActive: row.OnlineAccessActive,
+        usesNhsApp: row.UsesNHSApp,
+        lastReviewedDate: row.LastReviewedDate,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortAis).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          aisRecorded: row.AISRecorded,
+          preferredLanguage: row.PreferredLanguage,
+          interpreterRequired: row.InterpreterRequired,
+          formatNeeds: row.FormatNeeds,
+          onlineAccessActive: row.OnlineAccessActive,
+          usesNhsApp: row.UsesNHSApp,
+          lastReviewedDate: row.LastReviewedDate,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('AIS upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
+  app.post("/api/uploads/ardens/radf", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'radf', 'cohort_radf', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        raScreened: row.RAScreened,
+        raFlagEnabled: row.RAFlagEnabled,
+        keyAdjustments: row.KeyAdjustments,
+        impairments: row.Impairments,
+        lastReviewedDate: row.LastReviewedDate,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortRadf).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          raScreened: row.RAScreened,
+          raFlagEnabled: row.RAFlagEnabled,
+          keyAdjustments: row.KeyAdjustments,
+          impairments: row.Impairments,
+          lastReviewedDate: row.LastReviewedDate,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('RADF upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
+  app.post("/api/uploads/ardens/homelessness", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'homelessness', 'cohort_homelessness', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        isHomeless: row.IsHomeless,
+        setting: row.Setting,
+        lastContactDate: row.LastContactDate,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortHomelessness).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          isHomeless: row.IsHomeless,
+          setting: row.Setting,
+          lastContactDate: row.LastContactDate,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Homelessness upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
+  app.post("/api/uploads/ardens/asylumrefugee", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'asylumrefugee', 'cohort_asylum_refugee', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        isAsylumOrRefugee: row.IsAsylumOrRefugee,
+        preferredLanguage: row.PreferredLanguage,
+        interpreterRequired: row.InterpreterRequired,
+        vaccinationCatchUpNeeded: row.VaccinationCatchUpNeeded,
+        lastAssessmentDate: row.LastAssessmentDate,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortAsylumRefugee).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          isAsylumOrRefugee: row.IsAsylumOrRefugee,
+          preferredLanguage: row.PreferredLanguage,
+          interpreterRequired: row.InterpreterRequired,
+          vaccinationCatchUpNeeded: row.VaccinationCatchUpNeeded,
+          lastAssessmentDate: row.LastAssessmentDate,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Asylum/Refugee upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
     }
   });
 

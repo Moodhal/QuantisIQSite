@@ -6,7 +6,7 @@ import {
   Home, Building2, Users, Clock, MessageSquare, Bell as BellIcon, 
   FileText, Workflow, Bot, Shield, Search as SearchIcon, 
   TrendingUp, Settings, FolderOpen, Menu, X, ChevronDown,
-  LogOut, User as UserIcon
+  LogOut, User as UserIcon, HeartPulse
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -35,6 +35,7 @@ const navSections = [
     items: [
       { id: "overview", label: "Overview", icon: Home, path: "/discover/overview" },
       { id: "practice", label: "Practice Profile", icon: Building2, path: "/discover/practice-profile" },
+      { id: "population", label: "Population & Needs", icon: HeartPulse, path: "/discover/population-needs" },
       { id: "people", label: "People & Roles", icon: Users, path: "/discover/people-roles" },
     ],
   },

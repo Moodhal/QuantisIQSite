@@ -15,6 +15,7 @@ import NotFound from "@/pages/not-found";
 // Discover Routes
 import OverviewPage from "@/pages/discover/overview";
 import PracticeProfilePage from "@/pages/discover/practice-profile";
+import PopulationNeedsPage from "@/pages/discover/population-needs";
 import PeopleRolesPage from "@/pages/discover/people-roles";
 
 // Design Routes
@@ -50,6 +51,7 @@ function Router() {
       {/* Discover Routes */}
       <Route path="/discover/overview" component={OverviewPage} />
       <Route path="/discover/practice-profile" component={PracticeProfilePage} />
+      <Route path="/discover/population-needs" component={PopulationNeedsPage} />
       <Route path="/discover/people-roles" component={PeopleRolesPage} />
       
       {/* Design Routes */}
