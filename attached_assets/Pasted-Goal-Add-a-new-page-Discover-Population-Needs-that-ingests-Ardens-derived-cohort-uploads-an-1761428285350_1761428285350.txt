@@ -1,0 +1,63 @@
+Goal: Add a new page **Discover → Population & Needs** that ingests Ardens-derived cohort uploads and renders prevalence/inequalities with drill-downs. Wire CSV upload endpoints for all cohorts and the optional operational files (appointments, telephony, NHS App). Use list size (per-1,000) and overlay GPAR deltas (DNA, waits) where appointment-level has HashedID to join.
+
+Data directories (create if missing):
+/data/gpar/            # e.g. 2025-08.csv
+/data/listsize/        # latest.csv
+/data/gpps/            # latest.csv
+
+Backend – create endpoints (validate columns, store rows keyed by {ODS, Month}):
+POST /api/uploads/ardens/housebound
+POST /api/uploads/ardens/carers
+POST /api/uploads/ardens/veterans
+POST /api/uploads/ardens/ais
+POST /api/uploads/ardens/radf
+POST /api/uploads/ardens/homelessness
+POST /api/uploads/ardens/asylumrefugee
+POST /api/uploads/ops/appointments
+POST /api/uploads/ops/telephony
+POST /api/uploads/ops/nhsapp
+
+Each POST validates the exact required columns below. If any are missing, return:
+400 { "missing": ["<col>", ...] }
+
+Provide GET aggregators:
+GET /api/population-needs/:odsCode?month=YYYY-MM
+  -> returns a single JSON with all cohort aggregates (prevalence, per-1k via list size, IMD/age splits, and if appointments present, DNA% and median wait deltas by cohort).
+GET /api/uploads/ops/appointments/:odsCode?from=YYYY-MM&to=YYYY-MM
+GET /api/uploads/ops/telephony/:odsCode?from=YYYY-MM&to=YYYY-MM
+GET /api/uploads/ops/nhsapp/:odsCode?from=YYYY-MM&to=YYYY-MM
+
+Required CSV schemas (must match exactly):
+- housebound_eol_carehome: HashedID, ODS, CohortFlags, Age, Sex, PostcodePrefix, IMDDecile, DateFirstFlagged
+- carers: HashedID, ODS, IsCarer, CarerType, CarerHealthCheckDate, FluVaccineDate
+- veterans: HashedID, ODS, IsVeteran, FamilyOfForces, MHProblemCodePresent
+- ais: HashedID, ODS, AISRecorded, PreferredLanguage, InterpreterRequired, FormatNeeds, OnlineAccessActive, UsesNHSApp, LastReviewedDate
+- radf: HashedID, ODS, RAScreened, RAFlagEnabled, KeyAdjustments, Impairments, LastReviewedDate
+- homelessness: HashedID, ODS, IsHomeless, Setting, LastContactDate
+- asylumrefugee: HashedID, ODS, IsAsylumOrRefugee, PreferredLanguage, InterpreterRequired, VaccinationCatchUpNeeded, LastAssessmentDate
+- core20 (deprivation) – optional if used later for patient-level: HashedID, ODS, LSOA, TownsendScore, IMDDecile
+- appointments (ops): AppointmentDate, BookedDate, HashedID, ODS, HCPType, Mode, Status, DurationMinutes, SlotType
+- telephony (ops): Date, OrganisationODS, CallsOffered, CallsAnswered, AvgAnswerTimeSeconds, AbandonRatePct, BusyHourCalls
+- nhsapp (ops): Month, OrganisationODS, UniqueUsers, Logins, RepeatPrescriptionsOrdered, MessagesOpened
+- aggregated counts (optional generic): ODS, Month, MetricName, Count
+
+Security:
+- Reject uploads containing name/DOB/NHS number unless ALLOW_PII=true in .env (default false).
+- HashedID is mandatory for patient-level files to allow safe dedupe and cohort→appointments joins.
+
+Frontend:
+- Add route /discover/population-needs and sidebar item under **Discover**.
+- Build PopulationNeedsPage.tsx:
+  - Reads Active Site; if none, link to /discover/practice-profile.
+  - Month picker (default latest GPAR month).
+  - Tile grid for: Housebound/EoL/CareHome, Carers, Veterans, AIS, RADF, Homelessness, Asylum/Refugee, Core20 (IMD1–2), Digital Access (from ais: OnlineAccessActive/UsesNHSApp).
+  - Each tile is clickable and opens a right-side drill-down showing prevalence, per-1k, IMD & age splits, and if appointments available, DNA% and median wait deltas for that cohort vs non-cohort.
+  - Right column: Upload cards for each cohort + ops (Appointments, Telephony, NHS App) with:
+      • file input
+      • “Download CSV template” (link to the template names below in /public/templates if you prefer to copy them there)
+      • one-line “how to export” help text
+- Use Recharts for charts. Maintain styling with Tailwind + shadcn/ui.
+
+Nav/UX:
+- Ensure global nav shows the **5 D** stages only (Discover | Design | Decide | Deliver | Drive) and remove old labels; make section headers visually prominent and clickable (navigate to first child).
+- Keep Access & Triage under /discover/access-triage as discussed.

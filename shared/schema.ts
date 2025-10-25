@@ -428,6 +428,139 @@ export const resetPasswordSchema = z.object({
   newPassword: z.string().min(8, "Password must be at least 8 characters"),
 });
 
+// ============================================================================
+// POPULATION & COHORT DATA
+// ============================================================================
+
+export const cohortHousebound = pgTable("cohort_housebound", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  cohortFlags: text("cohort_flags"),
+  age: integer("age"),
+  sex: text("sex"),
+  postcodePrefix: text("postcode_prefix"),
+  imdDecile: integer("imd_decile"),
+  dateFirstFlagged: text("date_first_flagged"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const cohortCarers = pgTable("cohort_carers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  isCarer: text("is_carer"),
+  carerType: text("carer_type"),
+  carerHealthCheckDate: text("carer_health_check_date"),
+  fluVaccineDate: text("flu_vaccine_date"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const cohortVeterans = pgTable("cohort_veterans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  isVeteran: text("is_veteran"),
+  familyOfForces: text("family_of_forces"),
+  mhProblemCodePresent: text("mh_problem_code_present"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const cohortAis = pgTable("cohort_ais", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  aisRecorded: text("ais_recorded"),
+  preferredLanguage: text("preferred_language"),
+  interpreterRequired: text("interpreter_required"),
+  formatNeeds: text("format_needs"),
+  onlineAccessActive: text("online_access_active"),
+  usesNhsApp: text("uses_nhs_app"),
+  lastReviewedDate: text("last_reviewed_date"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const cohortRadf = pgTable("cohort_radf", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  raScreened: text("ra_screened"),
+  raFlagEnabled: text("ra_flag_enabled"),
+  keyAdjustments: text("key_adjustments"),
+  impairments: text("impairments"),
+  lastReviewedDate: text("last_reviewed_date"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const cohortHomelessness = pgTable("cohort_homelessness", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  isHomeless: text("is_homeless"),
+  setting: text("setting"),
+  lastContactDate: text("last_contact_date"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const cohortAsylumRefugee = pgTable("cohort_asylum_refugee", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  isAsylumOrRefugee: text("is_asylum_or_refugee"),
+  preferredLanguage: text("preferred_language"),
+  interpreterRequired: text("interpreter_required"),
+  vaccinationCatchUpNeeded: text("vaccination_catch_up_needed"),
+  lastAssessmentDate: text("last_assessment_date"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const opsAppointments = pgTable("ops_appointments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  appointmentDate: text("appointment_date").notNull(),
+  bookedDate: text("booked_date"),
+  hashedId: text("hashed_id"),
+  odsCode: text("ods_code").notNull(),
+  hcpType: text("hcp_type"),
+  mode: text("mode"),
+  status: text("status"),
+  durationMinutes: integer("duration_minutes"),
+  slotType: text("slot_type"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const opsTelephony = pgTable("ops_telephony", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  date: text("date").notNull(),
+  organisationOds: text("organisation_ods").notNull(),
+  callsOffered: integer("calls_offered"),
+  callsAnswered: integer("calls_answered"),
+  avgAnswerTimeSeconds: integer("avg_answer_time_seconds"),
+  abandonRatePct: integer("abandon_rate_pct"),
+  busyHourCalls: integer("busy_hour_calls"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const opsNhsApp = pgTable("ops_nhs_app", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  month: text("month").notNull(),
+  organisationOds: text("organisation_ods").notNull(),
+  uniqueUsers: integer("unique_users"),
+  logins: integer("logins"),
+  repeatPrescriptionsOrdered: integer("repeat_prescriptions_ordered"),
+  messagesOpened: integer("messages_opened"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export type Org = typeof orgs.$inferSelect;
 export type Site = typeof sites.$inferSelect;
 export type PlatformUser = typeof platformUsers.$inferSelect;
@@ -443,6 +576,16 @@ export type CSRM = typeof csrms.$inferSelect;
 export type Decision = typeof decisions.$inferSelect;
 export type Connector = typeof connectors.$inferSelect;
 export type DataPoint = typeof dataPoints.$inferSelect;
+export type CohortHousebound = typeof cohortHousebound.$inferSelect;
+export type CohortCarers = typeof cohortCarers.$inferSelect;
+export type CohortVeterans = typeof cohortVeterans.$inferSelect;
+export type CohortAis = typeof cohortAis.$inferSelect;
+export type CohortRadf = typeof cohortRadf.$inferSelect;
+export type CohortHomelessness = typeof cohortHomelessness.$inferSelect;
+export type CohortAsylumRefugee = typeof cohortAsylumRefugee.$inferSelect;
+export type OpsAppointments = typeof opsAppointments.$inferSelect;
+export type OpsTelephony = typeof opsTelephony.$inferSelect;
+export type OpsNhsApp = typeof opsNhsApp.$inferSelect;
 export type InsertSite = z.infer<typeof insertSiteSchema>;
 export type InsertConnector = z.infer<typeof insertConnectorSchema>;
 export type InsertDataPoint = z.infer<typeof insertDataPointSchema>;
