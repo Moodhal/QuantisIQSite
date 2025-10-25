@@ -98,6 +98,19 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
     - **PCN/ICB Override**: Sites table includes optional pcnName/icbName fields for manual override when ODS data is incorrect
     - **GPAR Analytics**: Access & Triage dashboard with CSV-based GPAR data, appointment metrics (Total Appointments, DNA Rate), Recharts visualizations (line charts, bar charts), and data-testid compliance
     - **Profile Page**: Account management with personal info edit, password change (requires current password), and 2FA/TOTP setup with QR code generation, verification, and login enforcement
+- **Population & Needs Analytics** (October 25, 2025):
+    - **Cohort Data Model**: 10 PostgreSQL tables for population health analytics - 7 Ardens-derived cohorts (housebound, carers, veterans, AIS, RADF, homelessness, asylum/refugee) + 3 operational datasets (appointments, telephony, NHS App usage)
+    - **Schema Design**: All cohort tables use composite key pattern (odsCode + uploadMonth) with hashedId for privacy, auto-generated UUIDs, and timestamp tracking
+    - **CSV Upload Endpoints**: 7 POST endpoints (`/api/uploads/ardens/{cohortType}`) with column validation, PII rejection (unless ALLOW_PII=true), and month-based versioning
+    - **Aggregation API**: `GET /api/population-needs/:odsCode` endpoint returns cohort prevalence, per-1k rates, and list size calculation from unique hashedIds using Drizzle SQL expressions (eq, and)
+    - **Population & Needs Page** (`/discover/population-needs`):
+        - Active site-aware cohort tiles displaying count and per-1k metrics
+        - Month picker for temporal analysis (12-month rolling window)
+        - Error handling UI for failed API requests
+        - Upload cards for each cohort with CSV template download links
+        - Integrated with Active Site context for practice-specific analytics
+    - **Data Directories**: `/data/gpar/`, `/data/listsize/`, `/data/gpps/` for CSV storage
+    - **Insert Schemas**: Complete Drizzle-Zod insert schemas for all 10 cohort/ops tables with proper type inference
 
 ## External Dependencies
 - **Database**: PostgreSQL database managed by Neon for persistent data storage, utilizing WebSocket connection pooling.
