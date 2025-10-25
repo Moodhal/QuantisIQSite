@@ -31,8 +31,18 @@ export default function PopulationNeedsPage() {
   const [selectedCohort, setSelectedCohort] = useState<string | null>(null);
 
   // Fetch cohort data for active site
-  const { data: cohortData, isLoading } = useQuery({
+  const { data: cohortData, isLoading, error } = useQuery({
     queryKey: ['/api/population-needs', activeSite?.odsCode, selectedMonth],
+    queryFn: async () => {
+      if (!activeSite?.odsCode) {
+        throw new Error('No active site selected');
+      }
+      const response = await fetch(`/api/population-needs/${activeSite.odsCode}?uploadMonth=${selectedMonth}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch cohort data');
+      }
+      return response.json();
+    },
     enabled: !!activeSite?.odsCode,
   });
 
@@ -105,6 +115,20 @@ export default function PopulationNeedsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Error State */}
+      {error && (
+        <Card className="card-brand mb-6 border-destructive/50">
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3 text-destructive">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span className="font-medium">Failed to load cohort data. Please try again.</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Cohort Tiles Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">

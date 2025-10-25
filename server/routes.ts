@@ -8,6 +8,7 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import fetch from "node-fetch";
 import { db } from "./db";
+import { eq, and } from "drizzle-orm";
 
 const JWT_SECRET = process.env.JWT_SECRET || "quantisiq-dev-secret-key-change-in-production";
 const IS_DEV = process.env.APP_ENV !== "prod" && process.env.NODE_ENV !== "production";
@@ -1348,8 +1349,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { odsCode } = req.params;
       const { uploadMonth } = req.query;
 
-      // Build query conditions
-      const monthFilter = uploadMonth ? { uploadMonth: uploadMonth as string } : {};
+      // Build where conditions using Drizzle SQL functions
+      const buildWhere = (table: any) => {
+        if (uploadMonth) {
+          return and(
+            eq(table.odsCode, odsCode),
+            eq(table.uploadMonth, uploadMonth as string)
+          );
+        }
+        return eq(table.odsCode, odsCode);
+      };
 
       // Fetch cohort counts in parallel
       const [
@@ -1361,13 +1370,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         homelessnessData,
         asylumRefugeeData,
       ] = await Promise.all([
-        db.select().from(cohortHousebound).where({ odsCode, ...monthFilter }),
-        db.select().from(cohortCarers).where({ odsCode, ...monthFilter }),
-        db.select().from(cohortVeterans).where({ odsCode, ...monthFilter }),
-        db.select().from(cohortAis).where({ odsCode, ...monthFilter }),
-        db.select().from(cohortRadf).where({ odsCode, ...monthFilter }),
-        db.select().from(cohortHomelessness).where({ odsCode, ...monthFilter }),
-        db.select().from(cohortAsylumRefugee).where({ odsCode, ...monthFilter }),
+        db.select().from(cohortHousebound).where(buildWhere(cohortHousebound)),
+        db.select().from(cohortCarers).where(buildWhere(cohortCarers)),
+        db.select().from(cohortVeterans).where(buildWhere(cohortVeterans)),
+        db.select().from(cohortAis).where(buildWhere(cohortAis)),
+        db.select().from(cohortRadf).where(buildWhere(cohortRadf)),
+        db.select().from(cohortHomelessness).where(buildWhere(cohortHomelessness)),
+        db.select().from(cohortAsylumRefugee).where(buildWhere(cohortAsylumRefugee)),
       ]);
 
       // Get list size (would typically come from a list size table or API)
