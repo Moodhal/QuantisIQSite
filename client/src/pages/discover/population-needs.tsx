@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Breadcrumbs } from "@/components/app/Breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Users, Heart, Shield, Languages, Accessibility, Home, Globe, FileUp } from "lucide-react";
+import { Users, Heart, Shield, Languages, Accessibility, Home, Globe, FileUp, Brain, Building2 } from "lucide-react";
 import { Link } from "wouter";
 import { useActiveSite } from "@/context/ActiveSiteContext";
 
@@ -23,6 +24,8 @@ const cohortTiles: CohortTile[] = [
   { id: "radf", name: "Reasonable Adjustments", icon: Accessibility, description: "Disability and adjustment requirements", color: "from-indigo-500 to-indigo-600" },
   { id: "homelessness", name: "Homelessness", icon: Users, description: "Homeless or unstably housed patients", color: "from-orange-500 to-orange-600" },
   { id: "asylumrefugee", name: "Asylum/Refugee", icon: Globe, description: "Asylum seekers and refugees", color: "from-cyan-500 to-cyan-600" },
+  { id: "ldAhc", name: "LD Annual Health Check", icon: Brain, description: "Learning disability annual health checks", color: "from-violet-500 to-violet-600" },
+  { id: "careHomeQa", name: "Care Home QA", icon: Building2, description: "Care home quality assurance metrics", color: "from-amber-500 to-amber-600" },
 ];
 
 export default function PopulationNeedsPage() {
@@ -79,7 +82,8 @@ export default function PopulationNeedsPage() {
     <div className="container mx-auto px-4 py-8">
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-foreground mb-2">Population & Needs</h1>
+        <Breadcrumbs items={[{ label: "Discover", path: "/discover/overview" }, { label: "Population & Needs" }]} />
+        <h1 className="text-3xl font-bold text-foreground mb-2 mt-2">Population & Needs</h1>
         <p className="text-muted-foreground">
           View cohort prevalence, inequalities, and access patterns for {activeSite.name}
         </p>

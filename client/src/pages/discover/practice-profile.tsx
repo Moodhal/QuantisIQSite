@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app/AppShell";
+import { Breadcrumbs } from "@/components/app/Breadcrumbs";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useActiveSite } from "@/context/ActiveSiteContext";
@@ -100,7 +101,8 @@ export default function PracticeProfilePage() {
     <AppShell user={user.user} onLogout={handleLogout}>
       <div className="p-6 space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold mb-2">Practice Profile</h1>
+          <Breadcrumbs items={[{ label: "Discover", path: "/discover/overview" }, { label: "Practice Profile" }]} />
+          <h1 className="text-2xl font-semibold mt-2 mb-2">Practice Profile</h1>
           <p className="text-muted-foreground">Manage your practice sites and set your active working context</p>
         </div>
 

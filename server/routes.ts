@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, opsAppointments, opsTelephony, opsNhsApp } from "@shared/schema";
+import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, cohortLdAhc, cohortCareHomeQa, opsAppointments, opsTelephony, opsNhsApp } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -1343,6 +1343,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/uploads/ardens/ldahc", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'ldahc', 'cohort_ld_ahc', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        onLdRegister: row.OnLDRegister,
+        lastAhcDate: row.LastAHCDate,
+        nextAhcDueDate: row.NextAHCDueDate,
+        raFlagEnabled: row.RAFlagEnabled,
+        completedWithin12m: row.CompletedWithin12m,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortLdAhc).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          onLdRegister: row.OnLDRegister,
+          lastAhcDate: row.LastAHCDate,
+          nextAhcDueDate: row.NextAHCDueDate,
+          raFlagEnabled: row.RAFlagEnabled,
+          completedWithin12m: row.CompletedWithin12m,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('LD AHC upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
+  app.post("/api/uploads/ardens/carehomeqa", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      const result = await handleCsvUpload(req.file, 'carehomeqa', 'cohort_care_home_qa', (row) => ({
+        hashedId: row.HashedID,
+        odsCode: row.ODS,
+        careHomeName: row.CareHomeName,
+        frailtyLevel: row.FrailtyLevel,
+        hasAcpCoded: row.HasACPCoded,
+        lastMedicationReviewDate: row.LastMedicationReviewDate,
+        hasDnar: row.HasDNAR,
+        lastEolReviewDate: row.LastEoLReviewDate,
+        uploadMonth: row.uploadMonth,
+      }));
+
+      if (result.error) {
+        return res.status(400).json(result);
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCsv(csvContent, { columns: true, skip_empty_lines: true, trim: true });
+      
+      for (const row of records) {
+        await db.insert(cohortCareHomeQa).values({
+          hashedId: row.HashedID,
+          odsCode: row.ODS,
+          careHomeName: row.CareHomeName,
+          frailtyLevel: row.FrailtyLevel,
+          hasAcpCoded: row.HasACPCoded,
+          lastMedicationReviewDate: row.LastMedicationReviewDate,
+          hasDnar: row.HasDNAR,
+          lastEolReviewDate: row.LastEoLReviewDate,
+          uploadMonth: result.uploadMonth,
+        });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Care Home QA upload error:', error);
+      res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
   // GET endpoint for aggregated cohort prevalence data
   app.get("/api/population-needs/:odsCode", authMiddleware, async (req, res) => {
     try {
@@ -1369,6 +1459,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         radfData,
         homelessnessData,
         asylumRefugeeData,
+        ldAhcData,
+        careHomeQaData,
       ] = await Promise.all([
         db.select().from(cohortHousebound).where(buildWhere(cohortHousebound)),
         db.select().from(cohortCarers).where(buildWhere(cohortCarers)),
@@ -1377,6 +1469,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         db.select().from(cohortRadf).where(buildWhere(cohortRadf)),
         db.select().from(cohortHomelessness).where(buildWhere(cohortHomelessness)),
         db.select().from(cohortAsylumRefugee).where(buildWhere(cohortAsylumRefugee)),
+        db.select().from(cohortLdAhc).where(buildWhere(cohortLdAhc)),
+        db.select().from(cohortCareHomeQa).where(buildWhere(cohortCareHomeQa)),
       ]);
 
       // Get list size (would typically come from a list size table or API)
@@ -1389,6 +1483,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...radfData.map(r => r.hashedId),
         ...homelessnessData.map(r => r.hashedId),
         ...asylumRefugeeData.map(r => r.hashedId),
+        ...ldAhcData.map(r => r.hashedId),
+        ...careHomeQaData.map(r => r.hashedId),
       ]);
       
       const listSize = allHashedIds.size > 0 ? allHashedIds.size : 10000; // Default to 10k if no data
@@ -1422,6 +1518,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         asylumRefugee: {
           count: asylumRefugeeData.length,
           per1k: (asylumRefugeeData.length / listSize) * 1000,
+        },
+        ldAhc: {
+          count: ldAhcData.length,
+          per1k: (ldAhcData.length / listSize) * 1000,
+        },
+        careHomeQa: {
+          count: careHomeQaData.length,
+          per1k: (careHomeQaData.length / listSize) * 1000,
         },
       };
 

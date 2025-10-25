@@ -36,6 +36,7 @@ const navSections = [
       { id: "overview", label: "Overview", icon: Home, path: "/discover/overview" },
       { id: "practice", label: "Practice Profile", icon: Building2, path: "/discover/practice-profile" },
       { id: "population", label: "Population & Needs", icon: HeartPulse, path: "/discover/population-needs" },
+      { id: "access", label: "Access & Triage Analytics", icon: Clock, path: "/discover/access-triage" },
       { id: "people", label: "People & Roles", icon: Users, path: "/discover/people-roles" },
     ],
   },
@@ -50,7 +51,6 @@ const navSections = [
   {
     group: "Decide",
     items: [
-      { id: "access", label: "Access & Triage Analytics", icon: Clock, path: "/decide/access-triage" },
       { id: "reports", label: "Reports & Exports", icon: FileText, path: "/decide/reports-exports" },
     ],
   },
@@ -69,12 +69,12 @@ const navSections = [
   },
 ];
 
-const qStages = [
-  { id: "query", label: "Query", progress: 80 },
-  { id: "quantify", label: "Quantify", progress: 60 },
-  { id: "quote", label: "Quote", progress: 40 },
-  { id: "quickstart", label: "Quickstart", progress: 20 },
-  { id: "quality", label: "Quality", progress: 0 },
+const fiveDStages = [
+  { id: "discover", label: "Discover", path: "/discover/overview" },
+  { id: "design", label: "Design", path: "/design/onboarding" },
+  { id: "decide", label: "Decide", path: "/decide/reports-exports" },
+  { id: "deliver", label: "Deliver", path: "/deliver/workflow-docs-recalls" },
+  { id: "drive", label: "Drive", path: "/drive/audits-safety" },
 ];
 
 export function AppShell({ children, user, onLogout }: AppShellProps) {
@@ -169,34 +169,34 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
         </div>
       </header>
 
-      {/* Q-Stage Tracker */}
+      {/* 5-D Stage Tracker */}
       <div 
         className="border-b bg-background/50 backdrop-blur"
-        data-testid="qstage-tracker"
+        data-testid="stage-tracker"
       >
-        <div className="px-6 py-3">
+        <div className="px-6 py-2">
           <div className="flex items-center gap-2 overflow-x-auto">
-            {qStages.map((stage, idx) => (
-              <div key={stage.id} className="flex items-center gap-2">
-                <div className="flex flex-col items-center min-w-[80px]">
-                  <div className="text-xs font-semibold text-foreground mb-1">
+            {fiveDStages.map((stage, idx) => {
+              const isActive = location.startsWith(`/${stage.id}`);
+              return (
+                <div key={stage.id} className="flex items-center gap-2">
+                  <button
+                    onClick={() => setLocation(stage.path)}
+                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all hover-elevate ${
+                      isActive 
+                        ? 'bg-gradient-to-r from-[#3E4DE5] to-[#00C6C6] text-white' 
+                        : 'bg-muted text-foreground'
+                    }`}
+                    data-testid={`header-chip-${stage.id}`}
+                  >
                     {stage.label}
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div 
-                      className="h-full bg-gradient-to-r from-[#3E4DE5] to-[#00C6C6] transition-all duration-500"
-                      style={{ width: `${stage.progress}%` }}
-                    />
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {stage.progress}%
-                  </div>
+                  </button>
+                  {idx < fiveDStages.length - 1 && (
+                    <div className="text-muted-foreground">→</div>
+                  )}
                 </div>
-                {idx < qStages.length - 1 && (
-                  <div className="text-muted-foreground">•</div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

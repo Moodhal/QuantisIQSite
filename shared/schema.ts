@@ -521,6 +521,33 @@ export const cohortAsylumRefugee = pgTable("cohort_asylum_refugee", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const cohortLdAhc = pgTable("cohort_ld_ahc", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  onLdRegister: text("on_ld_register"),
+  lastAhcDate: text("last_ahc_date"),
+  nextAhcDueDate: text("next_ahc_due_date"),
+  raFlagEnabled: text("ra_flag_enabled"),
+  completedWithin12m: text("completed_within_12m"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const cohortCareHomeQa = pgTable("cohort_care_home_qa", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hashedId: text("hashed_id").notNull(),
+  odsCode: text("ods_code").notNull(),
+  careHomeName: text("care_home_name"),
+  frailtyLevel: text("frailty_level"),
+  hasAcpCoded: text("has_acp_coded"),
+  lastMedicationReviewDate: text("last_medication_review_date"),
+  hasDnar: text("has_dnar"),
+  lastEolReviewDate: text("last_eol_review_date"),
+  uploadMonth: text("upload_month").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const opsAppointments = pgTable("ops_appointments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   appointmentDate: text("appointment_date").notNull(),
@@ -583,6 +610,8 @@ export type CohortAis = typeof cohortAis.$inferSelect;
 export type CohortRadf = typeof cohortRadf.$inferSelect;
 export type CohortHomelessness = typeof cohortHomelessness.$inferSelect;
 export type CohortAsylumRefugee = typeof cohortAsylumRefugee.$inferSelect;
+export type CohortLdAhc = typeof cohortLdAhc.$inferSelect;
+export type CohortCareHomeQa = typeof cohortCareHomeQa.$inferSelect;
 export type OpsAppointments = typeof opsAppointments.$inferSelect;
 export type OpsTelephony = typeof opsTelephony.$inferSelect;
 export type OpsNhsApp = typeof opsNhsApp.$inferSelect;
@@ -595,6 +624,8 @@ export const insertCohortAisSchema = createInsertSchema(cohortAis).omit({ id: tr
 export const insertCohortRadfSchema = createInsertSchema(cohortRadf).omit({ id: true, createdAt: true });
 export const insertCohortHomelessnessSchema = createInsertSchema(cohortHomelessness).omit({ id: true, createdAt: true });
 export const insertCohortAsylumRefugeeSchema = createInsertSchema(cohortAsylumRefugee).omit({ id: true, createdAt: true });
+export const insertCohortLdAhcSchema = createInsertSchema(cohortLdAhc).omit({ id: true, createdAt: true });
+export const insertCohortCareHomeQaSchema = createInsertSchema(cohortCareHomeQa).omit({ id: true, createdAt: true });
 
 // Ops insert schemas
 export const insertOpsAppointmentsSchema = createInsertSchema(opsAppointments).omit({ id: true, createdAt: true });
@@ -609,6 +640,8 @@ export type InsertCohortAis = z.infer<typeof insertCohortAisSchema>;
 export type InsertCohortRadf = z.infer<typeof insertCohortRadfSchema>;
 export type InsertCohortHomelessness = z.infer<typeof insertCohortHomelessnessSchema>;
 export type InsertCohortAsylumRefugee = z.infer<typeof insertCohortAsylumRefugeeSchema>;
+export type InsertCohortLdAhc = z.infer<typeof insertCohortLdAhcSchema>;
+export type InsertCohortCareHomeQa = z.infer<typeof insertCohortCareHomeQaSchema>;
 export type InsertOpsAppointments = z.infer<typeof insertOpsAppointmentsSchema>;
 export type InsertOpsTelephony = z.infer<typeof insertOpsTelephonySchema>;
 export type InsertOpsNhsApp = z.infer<typeof insertOpsNhsAppSchema>;

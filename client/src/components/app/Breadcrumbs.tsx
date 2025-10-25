@@ -12,8 +12,8 @@ interface BreadcrumbsProps {
 
 export function Breadcrumbs({ items }: BreadcrumbsProps) {
   return (
-    <nav className="flex items-center gap-2 text-sm" data-testid="breadcrumbs">
-      <Link href="/app/overview">
+    <nav className="flex items-center gap-2 text-sm" data-testid="page-breadcrumbs">
+      <Link href="/discover/overview">
         <a className="flex items-center gap-1 text-muted-foreground hover:text-foreground transition-colors">
           <Home className="h-4 w-4" />
         </a>

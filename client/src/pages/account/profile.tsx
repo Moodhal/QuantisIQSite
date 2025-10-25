@@ -168,6 +168,9 @@ export default function ProfilePage() {
     return null;
   }
 
+  // Feature flag for 2FA (default: false)
+  const show2FA = import.meta.env.VITE_SHOW_2FA === 'true';
+
   return (
     <AppShell user={user.user} onLogout={handleLogout}>
       <div className="p-6 space-y-6">
@@ -269,55 +272,58 @@ export default function ProfilePage() {
         </Card>
 
         {/* Two-Factor Authentication */}
-        <Card className="card-brand" data-testid="card-2fa">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5" />
-              Two-Factor Authentication
-            </CardTitle>
-            <CardDescription>
-              Add an extra layer of security to your account
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {user.user.twoFactorEnabled ? (
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <p className="font-medium">2FA is enabled</p>
-                    <p className="text-sm text-muted-foreground">
-                      Your account is protected with two-factor authentication
-                    </p>
+        {show2FA && (
+          <Card className="card-brand" data-testid="card-2fa">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="h-5 w-5" />
+                Two-Factor Authentication
+              </CardTitle>
+              <CardDescription>
+                Add an extra layer of security to your account
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {user.user.twoFactorEnabled ? (
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <p className="font-medium">2FA is enabled</p>
+                      <p className="text-sm text-muted-foreground">
+                        Your account is protected with two-factor authentication
+                      </p>
+                    </div>
+                    <div className="h-3 w-3 rounded-full bg-green-500"></div>
                   </div>
-                  <div className="h-3 w-3 rounded-full bg-green-500"></div>
+                  <Button
+                    variant="destructive"
+                    onClick={() => setShowDisableDialog(true)}
+                    data-testid="button-disable-2fa"
+                  >
+                    Disable 2FA
+                  </Button>
                 </div>
-                <Button
-                  variant="destructive"
-                  onClick={() => setShowDisableDialog(true)}
-                  data-testid="button-disable-2fa"
-                >
-                  Disable 2FA
-                </Button>
-              </div>
-            ) : (
-              <div>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Two-factor authentication is not enabled. Enable it to add an extra layer of security.
-                </p>
-                <Button
-                  onClick={handleSetupTwoFactor}
-                  disabled={setupTwoFactorMutation.isPending}
-                  data-testid="button-setup-2fa"
-                >
-                  {setupTwoFactorMutation.isPending ? "Setting up..." : "Enable 2FA"}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              ) : (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Two-factor authentication is not enabled. Enable it to add an extra layer of security.
+                  </p>
+                  <Button
+                    onClick={handleSetupTwoFactor}
+                    disabled={setupTwoFactorMutation.isPending}
+                    data-testid="button-setup-2fa"
+                  >
+                    {setupTwoFactorMutation.isPending ? "Setting up..." : "Enable 2FA"}
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* QR Code Dialog */}
-        <Dialog open={showQRDialog} onOpenChange={setShowQRDialog}>
+        {show2FA && (
+          <Dialog open={showQRDialog} onOpenChange={setShowQRDialog}>
           <DialogContent data-testid="dialog-qr-code">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -368,9 +374,11 @@ export default function ProfilePage() {
             </div>
           </DialogContent>
         </Dialog>
+        )}
 
         {/* Disable 2FA Dialog */}
-        <Dialog open={showDisableDialog} onOpenChange={setShowDisableDialog}>
+        {show2FA && (
+          <Dialog open={showDisableDialog} onOpenChange={setShowDisableDialog}>
           <DialogContent data-testid="dialog-disable-2fa">
             <DialogHeader>
               <DialogTitle>Disable Two-Factor Authentication</DialogTitle>
@@ -401,6 +409,7 @@ export default function ProfilePage() {
             </div>
           </DialogContent>
         </Dialog>
+        )}
       </div>
     </AppShell>
   );

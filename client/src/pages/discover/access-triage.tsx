@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app/AppShell";
+import { Breadcrumbs } from "@/components/app/Breadcrumbs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActiveSite } from "@/context/ActiveSiteContext";
 import { useQuery } from "@tanstack/react-query";
@@ -94,7 +95,8 @@ export default function AccessTriagePage() {
       <div className="space-y-6">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold">Access & Triage Analytics</h1>
+          <Breadcrumbs items={[{ label: "Discover", path: "/discover/overview" }, { label: "Access & Triage" }]} />
+          <h1 className="text-2xl font-bold mt-2">Access & Triage Analytics</h1>
           <p className="text-muted-foreground">
             Viewing data for {activeSite.name} (ODS: {activeSite.odsCode})
           </p>

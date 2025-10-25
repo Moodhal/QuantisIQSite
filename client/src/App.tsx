@@ -16,6 +16,7 @@ import NotFound from "@/pages/not-found";
 import OverviewPage from "@/pages/discover/overview";
 import PracticeProfilePage from "@/pages/discover/practice-profile";
 import PopulationNeedsPage from "@/pages/discover/population-needs";
+import AccessTriagePage from "@/pages/discover/access-triage";
 import PeopleRolesPage from "@/pages/discover/people-roles";
 
 // Design Routes
@@ -24,7 +25,6 @@ import IntegrationsPage from "@/pages/design/integrations";
 import NotificationsPage from "@/pages/design/notifications";
 
 // Decide Routes
-import AccessTriagePage from "@/pages/decide/access-triage";
 import ReportsExportsPage from "@/pages/decide/reports-exports";
 
 // Deliver Routes
@@ -52,6 +52,7 @@ function Router() {
       <Route path="/discover/overview" component={OverviewPage} />
       <Route path="/discover/practice-profile" component={PracticeProfilePage} />
       <Route path="/discover/population-needs" component={PopulationNeedsPage} />
+      <Route path="/discover/access-triage" component={AccessTriagePage} />
       <Route path="/discover/people-roles" component={PeopleRolesPage} />
       
       {/* Design Routes */}
@@ -60,7 +61,6 @@ function Router() {
       <Route path="/design/notifications" component={NotificationsPage} />
       
       {/* Decide Routes */}
-      <Route path="/decide/access-triage" component={AccessTriagePage} />
       <Route path="/decide/reports-exports" component={ReportsExportsPage} />
       
       {/* Deliver Routes */}
