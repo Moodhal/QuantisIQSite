@@ -1729,6 +1729,391 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================================
+  // STAFF MATRIX API ROUTES
+  // ============================================================================
+
+  // Get skills and responsibilities catalog with skill packs
+  app.get("/api/staff/catalog", async (req, res) => {
+    try {
+      const [skills, responsibilities] = await Promise.all([
+        storage.getAllSkills(),
+        storage.getAllResponsibilities(),
+      ]);
+
+      // Build skill packs based on recommendedRoles
+      const packsByRole: Record<string, string[]> = {};
+      skills.forEach(skill => {
+        if (skill.recommendedRoles) {
+          const roles = skill.recommendedRoles.split('|');
+          roles.forEach(role => {
+            if (!packsByRole[role]) {
+              packsByRole[role] = [];
+            }
+            packsByRole[role].push(skill.key);
+          });
+        }
+      });
+
+      res.json({ skills, responsibilities, packs: { byRoleGroup: packsByRole } });
+    } catch (error) {
+      console.error('Catalog fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch catalog' });
+    }
+  });
+
+  // Get all staff members (filtered by org and optionally by site)
+  app.get("/api/staff/members", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const siteOds = req.query.ods as string | undefined;
+      const members = await storage.getAllStaffMembers(user.orgId, siteOds);
+
+      res.json(members);
+    } catch (error) {
+      console.error('Staff members fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch staff members' });
+    }
+  });
+
+  // Create new staff member
+  app.post("/api/staff/members", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId || user.role !== 'ORG_ADMIN') {
+        return res.status(403).json({ error: 'Admin access required' });
+      }
+
+      const member = await storage.createStaffMember({
+        ...req.body,
+        orgId: user.orgId,
+      });
+
+      res.json(member);
+    } catch (error) {
+      console.error('Staff member creation error:', error);
+      res.status(500).json({ error: 'Failed to create staff member' });
+    }
+  });
+
+  // Update staff member
+  app.put("/api/staff/members/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (user?.role !== 'ORG_ADMIN') {
+        return res.status(403).json({ error: 'Admin access required' });
+      }
+
+      const member = await storage.updateStaffMember(req.params.id, req.body);
+      res.json(member);
+    } catch (error) {
+      console.error('Staff member update error:', error);
+      res.status(500).json({ error: 'Failed to update staff member' });
+    }
+  });
+
+  // Delete staff member
+  app.delete("/api/staff/members/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (user?.role !== 'ORG_ADMIN') {
+        return res.status(403).json({ error: 'Admin access required' });
+      }
+
+      await storage.deleteStaffMember(req.params.id);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Staff member deletion error:', error);
+      res.status(500).json({ error: 'Failed to delete staff member' });
+    }
+  });
+
+  // Get staff member skills
+  app.get("/api/staff/members/:id/skills", async (req, res) => {
+    try {
+      const skills = await storage.getStaffSkills(req.params.id);
+      res.json(skills);
+    } catch (error) {
+      console.error('Staff skills fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch skills' });
+    }
+  });
+
+  // Upsert staff member skills
+  app.post("/api/staff/members/:id/skills", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const skills = await storage.upsertStaffSkills(req.params.id, req.body);
+      res.json(skills);
+    } catch (error) {
+      console.error('Staff skills upsert error:', error);
+      res.status(500).json({ error: 'Failed to update skills' });
+    }
+  });
+
+  // Delete staff skill
+  app.delete("/api/staff/members/:id/skills/:skillKey", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      await storage.deleteStaffSkill(req.params.id, req.params.skillKey);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Staff skill deletion error:', error);
+      res.status(500).json({ error: 'Failed to delete skill' });
+    }
+  });
+
+  // Get staff member responsibilities
+  app.get("/api/staff/members/:id/responsibilities", async (req, res) => {
+    try {
+      const responsibilities = await storage.getStaffResponsibilities(req.params.id);
+      res.json(responsibilities);
+    } catch (error) {
+      console.error('Staff responsibilities fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch responsibilities' });
+    }
+  });
+
+  // Upsert staff member responsibilities
+  app.post("/api/staff/members/:id/responsibilities", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const responsibilities = await storage.upsertStaffResponsibilities(req.params.id, req.body);
+      res.json(responsibilities);
+    } catch (error) {
+      console.error('Staff responsibilities upsert error:', error);
+      res.status(500).json({ error: 'Failed to update responsibilities' });
+    }
+  });
+
+  // Delete staff responsibility
+  app.delete("/api/staff/members/:id/responsibilities/:responsibilityKey", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      await storage.deleteStaffResponsibility(req.params.id, req.params.responsibilityKey);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Staff responsibility deletion error:', error);
+      res.status(500).json({ error: 'Failed to delete responsibility' });
+    }
+  });
+
+  // Get staff matrix aggregation
+  app.get("/api/staff/matrix", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const siteOds = req.query.ods as string | undefined;
+      const [members, allSkills, allResponsibilities] = await Promise.all([
+        storage.getAllStaffMembers(user.orgId, siteOds),
+        storage.getAllSkills(),
+        storage.getAllResponsibilities(),
+      ]);
+
+      // Fetch skills and responsibilities for each member
+      const rows = await Promise.all(members.map(async (member) => {
+        const [skills, responsibilities] = await Promise.all([
+          storage.getStaffSkills(member.id),
+          storage.getStaffResponsibilities(member.id),
+        ]);
+
+        const skillsMap: Record<string, { has: boolean; prof: number; need: boolean }> = {};
+        skills.forEach(s => {
+          skillsMap[s.skillKey] = { has: true, prof: s.proficiency, need: s.trainingNeed };
+        });
+
+        const responsibilitiesMap: Record<string, { owner: boolean }> = {};
+        responsibilities.forEach(r => {
+          responsibilitiesMap[r.responsibilityKey] = { owner: r.isOwner };
+        });
+
+        return {
+          member: {
+            id: member.id,
+            fullName: member.fullName,
+            jobTitle: member.jobTitle,
+            roleGroup: member.roleGroup,
+            fte: parseFloat(member.fte || '0'),
+          },
+          skills: skillsMap,
+          responsibilities: responsibilitiesMap,
+        };
+      }));
+
+      // Calculate coverage
+      const coverage: Record<string, { count: number; fteSum: number }> = {};
+      allSkills.forEach(skill => {
+        const staffWithSkill = rows.filter(r => r.skills[skill.key]?.has && r.skills[skill.key].prof >= 2);
+        coverage[skill.key] = {
+          count: staffWithSkill.length,
+          fteSum: staffWithSkill.reduce((sum, r) => sum + r.member.fte, 0),
+        };
+      });
+
+      const responsibilityCoverage: Record<string, { owners: string[] }> = {};
+      allResponsibilities.forEach(resp => {
+        const owners = rows.filter(r => r.responsibilities[resp.key]?.owner).map(r => r.member.fullName);
+        responsibilityCoverage[resp.key] = { owners };
+      });
+
+      // Detect gaps
+      const skillsMissing = allSkills
+        .filter(skill => coverage[skill.key].count === 0)
+        .map(s => s.key);
+
+      const responsibilitiesUnowned = allResponsibilities
+        .filter(resp => responsibilityCoverage[resp.key].owners.length === 0)
+        .map(r => r.key);
+
+      res.json({
+        columns: {
+          skills: allSkills.map(s => s.key),
+          responsibilities: allResponsibilities.map(r => r.key),
+        },
+        rows,
+        coverage: {
+          ...coverage,
+          ...responsibilityCoverage,
+        },
+        gaps: {
+          skillsMissing,
+          responsibilitiesUnowned,
+        },
+      });
+    } catch (error) {
+      console.error('Staff matrix fetch error:', error);
+      res.status(500).json({ error: 'Failed to fetch staff matrix' });
+    }
+  });
+
+  // Import staff from CSV
+  app.post("/api/staff/import", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId || user.role !== 'ORG_ADMIN') {
+        return res.status(403).json({ error: 'Admin access required' });
+      }
+
+      const { csvData } = req.body;
+      const rows = csvData.split('\n').slice(1); // Skip header
+      
+      let created = 0;
+      let updated = 0;
+      const errors: string[] = [];
+
+      for (const row of rows) {
+        if (!row.trim()) continue;
+        
+        try {
+          const [staffId, fullName, email, phone, jobTitle, roleGroup, employmentType, fte, startDate, siteOds, notes] = row.split(',');
+          
+          if (!fullName || !roleGroup) {
+            errors.push(`Row skipped: missing required fields (fullName, roleGroup)`);
+            continue;
+          }
+
+          const memberData = {
+            orgId: user.orgId,
+            siteOds: siteOds?.trim() || null,
+            fullName: fullName.trim(),
+            email: email?.trim() || null,
+            phone: phone?.trim() || null,
+            jobTitle: jobTitle?.trim() || null,
+            roleGroup: roleGroup.trim() as any,
+            employmentType: employmentType?.trim() as any || null,
+            fte: fte?.trim() || null,
+            startDate: startDate?.trim() || null,
+            notes: notes?.trim() || null,
+          };
+
+          // Create new member
+          await storage.createStaffMember(memberData);
+          created++;
+        } catch (error) {
+          errors.push(`Row error: ${String(error)}`);
+        }
+      }
+
+      res.json({ created, updated, errors });
+    } catch (error) {
+      console.error('Staff import error:', error);
+      res.status(500).json({ error: 'Failed to import staff' });
+    }
+  });
+
+  // Export staff to CSV
+  app.get("/api/staff/export", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const members = await storage.getAllStaffMembers(user.orgId);
+      
+      // Build CSV (long format with skills and responsibilities)
+      let csv = 'StaffID,FullName,Email,Phone,JobTitle,RoleGroup,EmploymentType,FTE,StartDate,SiteODS,Notes\n';
+      
+      for (const member of members) {
+        csv += `${member.id},${member.fullName},${member.email || ''},${member.phone || ''},${member.jobTitle || ''},${member.roleGroup},${member.employmentType || ''},${member.fte || ''},${member.startDate || ''},${member.siteOds || ''},${member.notes || ''}\n`;
+      }
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename=staff-export.csv');
+      res.send(csv);
+    } catch (error) {
+      console.error('Staff export error:', error);
+      res.status(500).json({ error: 'Failed to export staff' });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

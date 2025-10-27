@@ -2,8 +2,11 @@ import {
   type User, type InsertUser, type ContactSubmission, type InsertContact,
   type PlatformUser, type Programme, type Hazard, type VendorEvaluation, type AuthToken,
   type Site, type InsertSite, type Connector, type InsertConnector, type DataPoint, type InsertDataPoint,
+  type StaffMember, type InsertStaffMember, type StaffSkill, type InsertStaffSkill,
+  type StaffResponsibility, type InsertStaffResponsibility, type StaffSkillsCatalog, type StaffResponsibilitiesCatalog,
   users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens,
-  connectors, dataPoints, baselines, dpias, dtacEvidence, safetyCases, incidents
+  connectors, dataPoints, baselines, dpias, dtacEvidence, safetyCases, incidents,
+  staffMembers, staffSkills, staffResponsibilities, staffSkillsCatalog, staffResponsibilitiesCatalog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, isNull } from "drizzle-orm";
@@ -53,6 +56,27 @@ export interface IStorage {
   getDataPoints(siteId: string, connectorType: string, limit?: number): Promise<DataPoint[]>;
   createDataPoint(dataPoint: InsertDataPoint): Promise<DataPoint>;
   bulkCreateDataPoints(dataPoints: InsertDataPoint[]): Promise<DataPoint[]>;
+  
+  // Staff Management
+  getAllStaffMembers(orgId: string, siteOds?: string): Promise<StaffMember[]>;
+  getStaffMemberById(id: string): Promise<StaffMember | undefined>;
+  createStaffMember(member: InsertStaffMember): Promise<StaffMember>;
+  updateStaffMember(id: string, updates: Partial<StaffMember>): Promise<StaffMember>;
+  deleteStaffMember(id: string): Promise<void>;
+  
+  // Staff Skills Catalog
+  getAllSkills(): Promise<StaffSkillsCatalog[]>;
+  getAllResponsibilities(): Promise<StaffResponsibilitiesCatalog[]>;
+  
+  // Staff Skills
+  getStaffSkills(memberId: string): Promise<StaffSkill[]>;
+  upsertStaffSkills(memberId: string, skills: Omit<InsertStaffSkill, 'memberId'>[]): Promise<StaffSkill[]>;
+  deleteStaffSkill(memberId: string, skillKey: string): Promise<void>;
+  
+  // Staff Responsibilities
+  getStaffResponsibilities(memberId: string): Promise<StaffResponsibility[]>;
+  upsertStaffResponsibilities(memberId: string, responsibilities: Omit<InsertStaffResponsibility, 'memberId'>[]): Promise<StaffResponsibility[]>;
+  deleteStaffResponsibility(memberId: string, responsibilityKey: string): Promise<void>;
 }
 
 export class DbStorage implements IStorage {
@@ -251,6 +275,116 @@ export class DbStorage implements IStorage {
   async deleteExpiredTokens(): Promise<void> {
     await db.delete(authTokens)
       .where(lt(authTokens.expiresAt, new Date()));
+  }
+
+  // Staff Management methods
+  async getAllStaffMembers(orgId: string, siteOds?: string): Promise<StaffMember[]> {
+    const conditions = siteOds 
+      ? and(eq(staffMembers.orgId, orgId), eq(staffMembers.siteOds, siteOds))
+      : eq(staffMembers.orgId, orgId);
+    
+    return await db.select().from(staffMembers)
+      .where(conditions)
+      .orderBy(staffMembers.fullName);
+  }
+
+  async getStaffMemberById(id: string): Promise<StaffMember | undefined> {
+    const result = await db.select().from(staffMembers).where(eq(staffMembers.id, id));
+    return result[0];
+  }
+
+  async createStaffMember(member: InsertStaffMember): Promise<StaffMember> {
+    const result = await db.insert(staffMembers).values(member).returning();
+    return result[0];
+  }
+
+  async updateStaffMember(id: string, updates: Partial<StaffMember>): Promise<StaffMember> {
+    const result = await db.update(staffMembers)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(staffMembers.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteStaffMember(id: string): Promise<void> {
+    await db.delete(staffMembers).where(eq(staffMembers.id, id));
+  }
+
+  // Staff Skills Catalog
+  async getAllSkills(): Promise<StaffSkillsCatalog[]> {
+    return await db.select().from(staffSkillsCatalog).orderBy(staffSkillsCatalog.name);
+  }
+
+  async getAllResponsibilities(): Promise<StaffResponsibilitiesCatalog[]> {
+    return await db.select().from(staffResponsibilitiesCatalog).orderBy(staffResponsibilitiesCatalog.name);
+  }
+
+  // Staff Skills
+  async getStaffSkills(memberId: string): Promise<StaffSkill[]> {
+    return await db.select().from(staffSkills).where(eq(staffSkills.memberId, memberId));
+  }
+
+  async upsertStaffSkills(memberId: string, skills: Omit<InsertStaffSkill, 'memberId'>[]): Promise<StaffSkill[]> {
+    const results: StaffSkill[] = [];
+    
+    for (const skill of skills) {
+      // Delete existing skill first
+      await db.delete(staffSkills)
+        .where(and(
+          eq(staffSkills.memberId, memberId),
+          eq(staffSkills.skillKey, skill.skillKey)
+        ));
+      
+      // Insert new skill
+      const result = await db.insert(staffSkills)
+        .values({ ...skill, memberId })
+        .returning();
+      results.push(result[0]);
+    }
+    
+    return results;
+  }
+
+  async deleteStaffSkill(memberId: string, skillKey: string): Promise<void> {
+    await db.delete(staffSkills)
+      .where(and(
+        eq(staffSkills.memberId, memberId),
+        eq(staffSkills.skillKey, skillKey)
+      ));
+  }
+
+  // Staff Responsibilities
+  async getStaffResponsibilities(memberId: string): Promise<StaffResponsibility[]> {
+    return await db.select().from(staffResponsibilities).where(eq(staffResponsibilities.memberId, memberId));
+  }
+
+  async upsertStaffResponsibilities(memberId: string, responsibilities: Omit<InsertStaffResponsibility, 'memberId'>[]): Promise<StaffResponsibility[]> {
+    const results: StaffResponsibility[] = [];
+    
+    for (const resp of responsibilities) {
+      // Delete existing responsibility first
+      await db.delete(staffResponsibilities)
+        .where(and(
+          eq(staffResponsibilities.memberId, memberId),
+          eq(staffResponsibilities.responsibilityKey, resp.responsibilityKey)
+        ));
+      
+      // Insert new responsibility
+      const result = await db.insert(staffResponsibilities)
+        .values({ ...resp, memberId })
+        .returning();
+      results.push(result[0]);
+    }
+    
+    return results;
+  }
+
+  async deleteStaffResponsibility(memberId: string, responsibilityKey: string): Promise<void> {
+    await db.delete(staffResponsibilities)
+      .where(and(
+        eq(staffResponsibilities.memberId, memberId),
+        eq(staffResponsibilities.responsibilityKey, responsibilityKey)
+      ));
   }
 }
 
