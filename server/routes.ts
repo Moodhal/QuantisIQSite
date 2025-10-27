@@ -2,6 +2,8 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, cohortLdAhc, cohortCareHomeQa, opsAppointments, opsTelephony, opsNhsApp } from "@shared/schema";
+import { scanAndImport } from "./lib/ingest";
+import { getWorkforceDetailed, getWorkforceHigh, getWorkforceIndividual } from "./lib/workforce";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -1430,6 +1432,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Care Home QA upload error:', error);
       res.status(500).json({ error: 'Upload failed', message: String(error) });
+    }
+  });
+
+  // POST endpoint to manually re-scan and import NHSE datasets
+  app.post("/api/admin/ingest/rescan", authMiddleware, async (req, res) => {
+    try {
+      console.log('\n🔍 Manual rescan triggered by user');
+      const result = scanAndImport();
+      res.json({
+        success: true,
+        imported: result.imported,
+        failed: result.failed,
+        manifest: result.manifest
+      });
+    } catch (error) {
+      console.error('Rescan error:', error);
+      res.status(500).json({ error: 'Rescan failed', message: String(error) });
+    }
+  });
+
+  // Workforce endpoints - read from auto-ingested CSV files
+  app.get("/api/workforce/:ods/detailed", authMiddleware, (req, res) => {
+    try {
+      const { ods } = req.params;
+      const { month } = req.query;
+      
+      const data = getWorkforceDetailed(ods, month as string | undefined);
+      
+      if (!data) {
+        return res.status(404).json({ 
+          error: 'No workforce detailed data found',
+          ods,
+          month: month || 'latest'
+        });
+      }
+      
+      res.json(data);
+    } catch (error) {
+      console.error('Workforce detailed error:', error);
+      res.status(500).json({ error: 'Failed to fetch workforce detailed data', message: String(error) });
+    }
+  });
+
+  app.get("/api/workforce/:ods/high", authMiddleware, (req, res) => {
+    try {
+      const { ods } = req.params;
+      const { month } = req.query;
+      
+      const data = getWorkforceHigh(ods, month as string | undefined);
+      
+      if (!data) {
+        return res.status(404).json({ 
+          error: 'No workforce high-level data found',
+          ods,
+          month: month || 'latest'
+        });
+      }
+      
+      res.json(data);
+    } catch (error) {
+      console.error('Workforce high error:', error);
+      res.status(500).json({ error: 'Failed to fetch workforce high-level data', message: String(error) });
+    }
+  });
+
+  app.get("/api/workforce/:ods/individual", authMiddleware, (req, res) => {
+    try {
+      const { ods } = req.params;
+      const { month } = req.query;
+      
+      const data = getWorkforceIndividual(ods, month as string | undefined);
+      
+      if (!data) {
+        return res.status(404).json({ 
+          error: 'No workforce individual data found',
+          ods,
+          month: month || 'latest'
+        });
+      }
+      
+      res.json(data);
+    } catch (error) {
+      console.error('Workforce individual error:', error);
+      res.status(500).json({ error: 'Failed to fetch workforce individual data', message: String(error) });
     }
   });
 

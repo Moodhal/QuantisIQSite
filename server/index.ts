@@ -4,6 +4,7 @@ import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { scanAndImport } from "./lib/ingest";
 
 const app = express();
 app.use(express.json());
@@ -65,6 +66,10 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Auto-import NHSE datasets from attached files
+  console.log('\n🔍 Scanning for NHSE datasets...');
+  scanAndImport();
+
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

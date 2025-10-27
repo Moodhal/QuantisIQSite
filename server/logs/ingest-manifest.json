@@ -1,0 +1,74 @@
+[
+  {
+    "source": "attached_assets/1 General Practice – September 2025 Practice Level - Detailed_1761500529575.csv",
+    "detectedKind": "workforceDetailed",
+    "detectedMonth": "2025-09",
+    "detectedRegion": null,
+    "destination": "data/workforce/2025-09.detailed.csv",
+    "timestamp": "2025-10-27T00:14:54.694Z"
+  },
+  {
+    "source": "attached_assets/1 General Practice – September 2025 Practice Level - Detailed_1761523668144.csv",
+    "detectedKind": "workforceDetailed",
+    "detectedMonth": "2025-09",
+    "detectedRegion": null,
+    "destination": "data/workforce/2025-09.detailed.csv",
+    "timestamp": "2025-10-27T00:14:54.871Z"
+  },
+  {
+    "source": "attached_assets/1.General Practice – September 2025 Individual Level_1761500515659.csv",
+    "detectedKind": "workforceIndividual",
+    "detectedMonth": "2025-09",
+    "detectedRegion": null,
+    "destination": "data/workforce/2025-09.individual.csv",
+    "timestamp": "2025-10-27T00:14:55.152Z"
+  },
+  {
+    "source": "attached_assets/1.General Practice – September 2025 Individual Level_1761523658161.csv",
+    "detectedKind": "workforceIndividual",
+    "detectedMonth": "2025-09",
+    "detectedRegion": null,
+    "destination": "data/workforce/2025-09.individual.csv",
+    "timestamp": "2025-10-27T00:14:55.429Z"
+  },
+  {
+    "source": "attached_assets/3 General Practice – September 2025 Practice Level - High level_1761500529576.csv",
+    "detectedKind": "workforceHigh",
+    "detectedMonth": "2025-09",
+    "detectedRegion": null,
+    "destination": "data/workforce/2025-09.high.csv",
+    "timestamp": "2025-10-27T00:14:55.844Z"
+  },
+  {
+    "source": "attached_assets/3 General Practice – September 2025 Practice Level - High level_1761523668145.csv",
+    "detectedKind": "workforceHigh",
+    "detectedMonth": "2025-09",
+    "detectedRegion": null,
+    "destination": "data/workforce/2025-09.high.csv",
+    "timestamp": "2025-10-27T00:14:56.174Z"
+  },
+  {
+    "source": "attached_assets/Practice_Level_Crosstab_Aug_25_1761523707735.csv",
+    "detectedKind": "gpar",
+    "detectedMonth": "2025-08",
+    "detectedRegion": null,
+    "destination": "data/gpar/2025-08.csv",
+    "timestamp": "2025-10-27T00:14:56.731Z"
+  },
+  {
+    "source": "attached_assets/epraccur_1761500501804.csv",
+    "detectedKind": "epraccur",
+    "detectedMonth": null,
+    "detectedRegion": null,
+    "destination": "data/ods/epraccur.csv",
+    "timestamp": "2025-10-27T00:14:56.731Z"
+  },
+  {
+    "source": "attached_assets/epraccur_1761523649233.csv",
+    "detectedKind": "epraccur",
+    "detectedMonth": null,
+    "detectedRegion": null,
+    "destination": "data/ods/epraccur.csv",
+    "timestamp": "2025-10-27T00:14:56.731Z"
+  }
+]
