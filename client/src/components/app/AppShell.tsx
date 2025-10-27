@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { ScopeSelector } from "@/components/app/ScopeSelector";
-import { 
-  Home, Building2, Users, Clock, MessageSquare, Bell as BellIcon, 
-  FileText, Workflow, Bot, Shield, Search as SearchIcon, 
+import {
+  Home, Building2, Users, Clock, MessageSquare, Bell as BellIcon,
+  FileText, Workflow, Bot, Shield, Search as SearchIcon,
   TrendingUp, Settings, FolderOpen, Menu, X, ChevronDown,
   LogOut, User as UserIcon, HeartPulse
 } from "lucide-react";
@@ -84,7 +84,7 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
   return (
     <div className="h-screen flex flex-col bg-background" data-testid="app-shell">
       {/* Header */}
-      <header 
+      <header
         className="h-16 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50"
         data-testid="app-header"
       >
@@ -170,12 +170,12 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
       </header>
 
       {/* 5-D Stage Tracker */}
-      <div 
+      <div
         className="border-b bg-background/50 backdrop-blur"
         data-testid="stage-tracker"
       >
         <div className="px-6 py-2">
-          <div className="flex items-center gap-2 overflow-x-auto">
+          <div className="flex items-center gap-2 overflow-auto">
             {fiveDStages.map((stage, idx) => {
               const isActive = location.startsWith(`/${stage.id}`);
               return (
@@ -183,8 +183,8 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
                   <button
                     onClick={() => setLocation(stage.path)}
                     className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all hover-elevate ${
-                      isActive 
-                        ? 'bg-gradient-to-r from-[#3E4DE5] to-[#00C6C6] text-white' 
+                      isActive
+                        ? 'bg-gradient-to-r from-[#3E4DE5] to-[#00C6C6] text-white'
                         : 'bg-muted text-foreground'
                     }`}
                     data-testid={`header-chip-${stage.id}`}
@@ -203,7 +203,7 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
 
       <div className="flex-1 flex overflow-hidden">
         {/* Left Nav */}
-        <aside 
+        <aside
           className={`${
             navOpen ? 'w-64' : 'w-0'
           } border-r bg-background transition-all duration-200 overflow-hidden lg:w-64`}
