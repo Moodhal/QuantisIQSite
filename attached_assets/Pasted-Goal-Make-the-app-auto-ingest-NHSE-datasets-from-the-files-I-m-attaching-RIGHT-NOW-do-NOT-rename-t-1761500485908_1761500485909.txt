@@ -1,0 +1,95 @@
+Goal
+Make the app auto-ingest NHSE datasets from the files I’m attaching RIGHT NOW (do NOT rename them), detect their type from filename + columns, copy them into canonical folders with normalized names, and wire the pages/endpoints so everything “just works” from the active ODS code. Also fix breadcrumbs on Discover pages and keep the 5D top chips (Discover | Design | Decide | Deliver | Drive).
+
+Key rules
+- Use the files attached to THIS agent message (look in `attached_assets/` or project root).
+- Do NOT ask me to rename files. Implement a smart classifier:
+  • Look at filename patterns (regex) AND validate columns to confirm dataset type.
+  • Parse month from filename text like “September 2025”, “Aug 25”, etc. If missing, fallback to the most recent month found in content where possible.
+- After classifying, COPY into canonical paths (create folders):
+  /data/workforce/YYYY-MM.detailed.csv
+  /data/workforce/YYYY-MM.high.csv
+  /data/workforce/YYYY-MM.individual.csv
+  /data/oc/YYYY-MM.north.csv and /data/oc/YYYY-MM.south.csv (if file contains “north” or “south”; else use .regional.csv)
+  /data/gpar/YYYY-MM.csv
+  /data/ods/epraccur.csv
+
+Classifier specifics (implement in server/lib/ingest.ts)
+- Workforce — Practice Level Detailed:
+  Match filename contains /Practice Level - Detailed/i OR columns include ALL of:
+    PRAC_CODE, PRAC_NAME, TOTAL_PATIENTS and multiple age-band columns (e.g., MALE_PATIENTS_0_4 or FEMALE_PATIENTS_65_74).
+  Month: extract with regex: (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec[a-z]*)\s+20\d{2}  OR (20\d{2}[-_/]?\d{2}).
+- Workforce — Practice Level High:
+  Filename contains /Practice Level - High level/i OR columns include: STAFF_GROUP, DETAILED_STAFF_ROLE, MEASURE, VALUE.
+  Month parse as above.
+- Workforce — Individual Level:
+  Filename contains /Individual Level/i OR columns include: STAFF_GROUP, DETAILED_STAFF_ROLE, AGE_BAND (and often UNIQUE_IDENTIFIER), FTE.
+- OC Systems (Online Consultation):
+  Filename contains “Submissions via OC Systems in General Practice” and columns include: MONTH, GP_CODE, SUPPLIER, METRIC, VALUE.
+  Also contains METRIC values like OC_CAPABILITY, OC_PARTICIPATION, OC_TOTAL_SUBMISSIONS, OC_RATE_PER_1000_REGISTERED_PATIENTS, OC_SUBMISSION_TYPE_*.
+  Determine “north/south” from filename substring; else .regional.csv.
+  Month parse from filename (e.g., “August 2025”).
+- GPAR Practice-level:
+  Columns include GP_CODE and APPT_STATUS (Attended/DNA/Unknown) and COUNT_OF_APPOINTMENTS (or similar). If multiple months present, prefer the month encoded in filename (e.g., Aug 25).
+- epraccur:
+  Name equals epraccur.csv. May be headerless; handle known NHS ODS format (practice code, name, address lines, phone, open/close dates, status). Store at /data/ods/epraccur.csv.
+
+Create an ingest pipeline
+- server/lib/ingest.ts exports:
+  • classify(filePath): returns {kind: 'workforceDetailed'|'workforceHigh'|'workforceIndividual'|'oc'|'gpar'|'epraccur', month:'YYYY-MM', regionHint?:'north'|'south'|'regional'}
+  • importFile(filePath): copies to canonical path above and returns dest path.
+  • scanAndImport(): scans `attached_assets/` and project root for new files, imports them, logs mapping.
+- Call scanAndImport() at server startup and expose POST /api/admin/ingest/rescan to re-run by button.
+
+Endpoints (file-backed)
+- Workforce:
+  GET /api/workforce/:ods/detailed?month=YYYY-MM → { ods, month, practice:{name, pcnCode, pcnName, icbCode, icbName}, listSize, ageBands{...} }
+  GET /api/workforce/:ods/high?month=YYYY-MM → { ods, month, byGroup[], byRole[] } (aggregate MEASURE=='FTE'; include headcount if present)
+  GET /api/workforce/:ods/individual?month=YYYY-MM → { ods, month, demographics:{ GP:{fte60plusPct,femalePct}, Nurse:{...}, DPC:{...} } }  # aggregate only, never expose person-level rows
+- OC Systems:
+  GET /api/oc/:ods?from=YYYY-MM&to=YYYY-MM → merge north/south/regional for the window; return {series[], submissionsByType[], suppliers[], latest{...}}
+- GPAR (keep existing):
+  GET /api/gpar/:ods?month=YYYY-MM  and  GET /api/gpar/:ods/series?months=N
+  For per-1,000, use Workforce Detailed’s TOTAL_PATIENTS if same month present; else fallback gracefully.
+- ODS:
+  GET /api/ods/epraccur/:ods → latest open address/phone/status for that ODS; use workforce detailed PCN/ICB for org mapping if present.
+- Population & Needs aggregator (manual uploads unchanged):
+  GET /api/population-needs/:ods?month=YYYY-MM → always include demographics from workforce detailed/individual if present; include cohort uploads if available.
+
+Front-end fixes (match existing site look)
+- Replace any old “Query/Quantify…” chips with Discover | Design | Decide | Deliver | Drive (clickable to first page of each).
+- On ALL /discover/* pages render <Breadcrumbs items={[{label:'Discover',href:'/discover/overview'},{label:'<Page>'}]} /> inside AppShell.
+- Discover → Overview:
+  • Tiles: List size; Appointments/1,000; DNA %; GP FTE/10k; OC submissions/1,000 (clickable → deep link)
+  • Mini charts: Age pyramid (workforce detailed), F2F vs Phone trend (GPAR series), OC supplier share (latest)
+- Discover → Access & Triage:
+  • Keep KPIs/panels; add OC section (line: rate/1000 over time; stacked: admin/clinical/other; supplier timeline)
+- Discover → People & Roles:
+  • Month picker default latest workforce month
+  • Tiles per-10k: GP FTE, Nurse FTE, DPC FTE, Admin FTE
+  • Charts: by Group (stacked), by Role (table/bars), Demographics cards (fte60plusPct, femalePct)
+- Discover → Practice Profile:
+  • Show PCN/ICB from workforce detailed; address/phone from epraccur
+  • “Set Active Site” persists to localStorage (quantisiq_active_site)
+- Discover → Population & Needs:
+  • Always show age structure + M/F share from workforce detailed/individual
+  • Cohort tiles (AIS, RADF, Carers, Veterans, Homelessness, Asylum/Refugee, LD AHC, Care Home QA) open a drawer; if data missing, drawer shows required columns & upload control (no placeholders)
+- Design → Integrations Setup:
+  • Left: Public dataset connectors with status (list months found) for Workforce, GPAR, OC, ODS + a “Re-scan files” button calling POST /api/admin/ingest/rescan
+  • Right: manual upload cards (appointments, telephony, NHS App, all Ardens cohorts) with strict column validation and clear errors
+
+Data handling
+- Be tolerant to BOM/latin-1, weird quotes, en dashes in filenames.
+- Trim and uppercase ODS codes consistently.
+- Month parsing:
+  • Support “September 2025”, “Aug 2025”, “2025-09”, “2025_09”, “Aug_25”
+  • Map month names to numbers; return YYYY-MM
+- Error messages must be explicit (e.g., “Missing /data/workforce/2025-09.detailed.csv” not “failed”).
+- Log an ingest manifest (server/logs/ingest-manifest.json) with {source, detectedKind, detectedMonth, destination}.
+
+Acceptance checks
+- After ingest, /data/workforce/2025-09.* files exist based on the attached “Practice Level” files.
+- /data/oc/2025-08.north.csv and .south.csv created from the two OC files.
+- /data/ods/epraccur.csv exists.
+- Discover pages show breadcrumbs and the new tiles/charts populate automatically for my active ODS.
+- Integrations Setup shows green status for Workforce (2025-09) and OC (2025-08) and the “Re-scan files” button works.
