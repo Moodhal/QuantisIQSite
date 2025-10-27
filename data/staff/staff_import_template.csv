@@ -1,0 +1,6 @@
+StaffID,FullName,Email,Phone,JobTitle,RoleGroup,EmploymentType,FTE,StartDate,SiteODS,Notes
+1,Dr Jane Smith,jane.smith@example.nhs.uk,01234567890,GP Partner,GP,Permanent,0.8,2020-01-15,A12345,
+2,Sarah Johnson,sarah.j@example.nhs.uk,01234567891,Practice Nurse,Nurse,Permanent,1.0,2019-03-20,A12345,
+3,Michael Brown,m.brown@example.nhs.uk,01234567892,Healthcare Assistant,HCA,Permanent,0.6,2021-06-01,A12345,
+4,Emma Wilson,emma.w@example.nhs.uk,01234567893,Practice Manager,PM/Leadership,Permanent,1.0,2018-05-10,A12345,
+5,David Lee,david.lee@example.nhs.uk,01234567894,Receptionist,Admin/Non-Clinical,Permanent,0.5,2022-01-05,A12345,

@@ -67,6 +67,9 @@ export const dpiaStatusEnum = pgEnum("dpia_status", ["Draft", "In Review", "Appr
 export const dtacStatusEnum = pgEnum("dtac_status", ["Red", "Amber", "Green"]);
 export const incidentSeverityEnum = pgEnum("incident_severity", ["Low", "Med", "High"]);
 export const incidentStatusEnum = pgEnum("incident_status", ["Open", "Closed"]);
+export const staffRoleGroupEnum = pgEnum("staff_role_group", ["GP", "Nurse", "Direct Patient Care", "Admin/Non-Clinical", "Pharmacist", "HCA", "Paramedic", "PM/Leadership", "Other"]);
+export const staffEmploymentTypeEnum = pgEnum("staff_employment_type", ["Permanent", "Fixed Term", "Locum", "Bank"]);
+export const skillProficiencyEnum = pgEnum("skill_proficiency", ["None", "Basic", "Competent", "Advanced"]);
 
 // ============================================================================
 // TENANCY & USERS
@@ -588,6 +591,60 @@ export const opsNhsApp = pgTable("ops_nhs_app", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// ============================================================================
+// STAFF MATRIX TABLES
+// ============================================================================
+
+export const staffMembers = pgTable("staff_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  siteOds: text("site_ods"),
+  fullName: text("full_name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  jobTitle: text("job_title"),
+  roleGroup: staffRoleGroupEnum("role_group").notNull(),
+  employmentType: staffEmploymentTypeEnum("employment_type"),
+  fte: text("fte"),
+  startDate: text("start_date"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const staffSkillsCatalog = pgTable("staff_skills_catalog", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull(),
+  category: text("category"),
+  recommendedRoles: text("recommended_roles"),
+  description: text("description"),
+});
+
+export const staffResponsibilitiesCatalog = pgTable("staff_responsibilities_catalog", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+});
+
+export const staffSkills = pgTable("staff_skills", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  memberId: varchar("member_id").notNull().references(() => staffMembers.id, { onDelete: 'cascade' }),
+  skillKey: text("skill_key").notNull().references(() => staffSkillsCatalog.key),
+  proficiency: integer("proficiency").default(2).notNull(),
+  trainingNeed: boolean("training_need").default(false).notNull(),
+  verifiedOn: text("verified_on"),
+  verifier: text("verifier"),
+  notes: text("notes"),
+});
+
+export const staffResponsibilities = pgTable("staff_responsibilities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  memberId: varchar("member_id").notNull().references(() => staffMembers.id, { onDelete: 'cascade' }),
+  responsibilityKey: text("responsibility_key").notNull().references(() => staffResponsibilitiesCatalog.key),
+  isOwner: boolean("is_owner").default(true).notNull(),
+  notes: text("notes"),
+});
+
 export type Org = typeof orgs.$inferSelect;
 export type Site = typeof sites.$inferSelect;
 export type PlatformUser = typeof platformUsers.$inferSelect;
@@ -649,3 +706,19 @@ export type InsertOpsNhsApp = z.infer<typeof insertOpsNhsAppSchema>;
 export type InsertSite = z.infer<typeof insertSiteSchema>;
 export type InsertConnector = z.infer<typeof insertConnectorSchema>;
 export type InsertDataPoint = z.infer<typeof insertDataPointSchema>;
+
+// Staff Matrix types
+export type StaffMember = typeof staffMembers.$inferSelect;
+export type StaffSkillsCatalog = typeof staffSkillsCatalog.$inferSelect;
+export type StaffResponsibilitiesCatalog = typeof staffResponsibilitiesCatalog.$inferSelect;
+export type StaffSkill = typeof staffSkills.$inferSelect;
+export type StaffResponsibility = typeof staffResponsibilities.$inferSelect;
+
+// Staff Matrix insert schemas
+export const insertStaffMemberSchema = createInsertSchema(staffMembers).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertStaffSkillSchema = createInsertSchema(staffSkills).omit({ id: true });
+export const insertStaffResponsibilitySchema = createInsertSchema(staffResponsibilities).omit({ id: true });
+
+export type InsertStaffMember = z.infer<typeof insertStaffMemberSchema>;
+export type InsertStaffSkill = z.infer<typeof insertStaffSkillSchema>;
+export type InsertStaffResponsibility = z.infer<typeof insertStaffResponsibilitySchema>;

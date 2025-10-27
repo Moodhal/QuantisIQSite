@@ -70,6 +70,10 @@ app.use((req, res, next) => {
   console.log('\n🔍 Scanning for NHSE datasets...');
   scanAndImport();
 
+  // Load staff catalogs if empty
+  const { loadStaffCatalogs } = await import('./lib/staff-catalog-loader');
+  await loadStaffCatalogs();
+
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

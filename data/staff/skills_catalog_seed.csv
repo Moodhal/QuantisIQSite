@@ -1,0 +1,37 @@
+key,name,category,recommendedRoles,description
+clinical_triage,Clinical Triage,Clinical,GP|Nurse|Direct Patient Care,Telephone and face-to-face clinical triage
+minor_illness,Minor Illness Consultations,Clinical,GP|Nurse|Direct Patient Care,Management of common acute conditions
+home_visits,Home Visits,Clinical,GP|Nurse|Direct Patient Care,Conducting home visits for housebound patients
+care_home_rounds,Care Home Rounds,Clinical,GP|Nurse,Regular care home ward rounds
+asthma_ltc,Asthma LTC Reviews,Clinical,GP|Nurse,Long-term condition reviews for asthma patients
+copd_ltc,COPD LTC Reviews,Clinical,GP|Nurse,Long-term condition reviews for COPD patients
+diabetes_ltc,Diabetes LTC Reviews,Clinical,GP|Nurse|HCA,Long-term condition reviews for diabetes patients
+hypertension_ltc,Hypertension LTC Reviews,Clinical,GP|Nurse|HCA,Long-term condition reviews for hypertension patients
+ld_ahc,Learning Disability Annual Health Checks,Clinical,GP|Nurse,Annual health checks for patients with learning disabilities
+smi_reviews,SMI Reviews,Clinical,GP|Nurse,Severe mental illness annual physical health checks
+womens_health_hrt,Women's Health (HRT/Contraception),Clinical,GP|Nurse,Hormone replacement therapy and contraception management
+cervical_smears,Cervical Smears,Clinical,GP|Nurse,Cervical screening sample collection
+child_immunisations,Child Immunisations,Clinical,GP|Nurse|HCA,Routine childhood immunization administration
+adult_immunisations,Adult Immunisations,Clinical,GP|Nurse|HCA,Adult vaccination including flu and COVID boosters
+phlebotomy,Phlebotomy,Clinical,Nurse|HCA,Venepuncture and blood sample collection
+ecg,ECG,Clinical,Nurse|HCA,Electrocardiogram recording and interpretation
+spirometry,Spirometry,Clinical,Nurse|HCA,Lung function testing
+wound_care,Wound Care & Dressings,Clinical,Nurse|HCA,Complex wound management and dressing changes
+ear_irrigation,Ear Irrigation,Clinical,Nurse|HCA,Ear wax removal procedures
+inr_monitoring,INR Monitoring,Clinical,Nurse|HCA,International normalized ratio testing for anticoagulation
+joint_injections,Joint Injections,Clinical,GP,Intra-articular steroid injections
+minor_surgery,Minor Surgery,Clinical,GP,Skin lesion excision and minor procedures
+smr,Structured Medication Review,Clinical,Pharmacist|GP,Comprehensive medication reviews
+medication_reconciliation,Medication Reconciliation,Clinical,Pharmacist,Post-discharge medication reconciliation
+repeat_authorisation,Repeat Prescription Authorisation,Clinical,Pharmacist|GP,Reviewing and authorising repeat prescriptions
+docman_workflow,Docman Workflow Management,Admin,Admin/Non-Clinical,Managing incoming correspondence workflows
+ers_triage,e-RS Triage,Admin,Admin/Non-Clinical,Electronic referral service triage and booking
+recall_management,Recall & Invite Management,Admin,Admin/Non-Clinical,Managing patient recall and invitation systems
+summarising_coding,Summarising & Clinical Coding,Admin,Admin/Non-Clinical,Medical record summarisation and Read/SNOMED coding
+new_registrations,New Patient Registrations,Admin,Admin/Non-Clinical,Processing new patient registration forms
+sar_subject_access,Subject Access Requests,Admin,Admin/Non-Clinical|PM/Leadership,Managing GDPR subject access requests
+care_navigation,Care Navigation,Admin,Admin/Non-Clinical,Signposting patients to appropriate services
+telephony_management,Telephony Management,Admin,Admin/Non-Clinical,Managing phone systems and call routing
+online_consultation_triage,Online Consultation Triage,Admin,Admin/Non-Clinical,Triaging digital consultation requests
+nhs_app_support,NHS App Support,Admin,Admin/Non-Clinical,Supporting patients with NHS App queries
+appointment_booking,Appointment Booking,Admin,Admin/Non-Clinical,Managing appointment systems and patient booking

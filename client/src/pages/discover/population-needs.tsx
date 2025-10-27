@@ -77,7 +77,7 @@ export default function PopulationNeedsPage() {
       <div className="p-6 space-y-6">
         {/* Breadcrumbs - always shown */}
         <Breadcrumbs items={[
-          { label: "Discover", href: "/discover/overview" },
+          { label: "Discover", path: "/discover/overview" },
           { label: "Population & Needs" }
         ]} />
 

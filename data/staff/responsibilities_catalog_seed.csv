@@ -1,0 +1,26 @@
+key,name,description
+clinical_triage_lead,Clinical Triage Lead,Oversees clinical triage protocols and quality assurance
+on_the_day_rota,On-the-Day Rota Lead,Manages daily staffing allocation and urgent demand
+recall_manager,Recall Manager,Coordinates patient recall systems and QOF achievement
+cancer_screening_lead,Cancer Screening Lead,Ensures compliance with national cancer screening programmes
+ld_ahc_lead,LD Annual Health Check Lead,Coordinates learning disability annual health check programme
+immunisations_lead,Immunisations Lead,Manages childhood and adult immunisation programmes
+safeguarding_adults_lead,Safeguarding Adults Lead,Designated lead for adult safeguarding concerns
+safeguarding_children_lead,Safeguarding Children Lead,Designated lead for child safeguarding concerns
+infection_control_lead,Infection Control Lead,Manages infection prevention and control policies
+prescribing_lead,Prescribing & Medicines Optimisation Lead,Oversees prescribing quality and safety
+ig_dpo_lead,Information Governance/DPO Lead,Data protection officer and IG lead
+telephony_lead,Telephony Lead,Manages phone system configuration and call handling
+online_consultation_lead,Online Consultation Lead,Oversees digital consultation platform and triage
+nhs_app_champion,NHS App Champion,Promotes NHS App adoption and supports patient queries
+cqc_registered_manager,CQC Registered Manager,Registered manager for CQC compliance
+training_cpd_coordinator,Training & CPD Coordinator,Coordinates staff training and continuing professional development
+complaints_learning_lead,Complaints & Learning Lead,Manages complaints process and implements learning
+pcn_liaison,PCN Liaison,Represents practice at Primary Care Network meetings
+iif_pcn_dashboard_lead,IIF/PCN Dashboard Lead,Manages investment and impact fund reporting
+digital_transformation_lead,Digital Transformation Lead,Leads digital initiatives and technology adoption
+qof_quality_lead,QOF Quality Lead,Oversees Quality and Outcomes Framework achievement
+care_home_liaison,Care Home Liaison,Coordinates care for care home residents
+carers_champion,Carers Champion,Supports carers and promotes carer identification
+veterans_champion,Veterans Champion,Supports armed forces veterans and families
+clinical_governance_lead,Clinical Governance Lead,Oversees clinical governance framework and audits
