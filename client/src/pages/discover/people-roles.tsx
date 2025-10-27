@@ -1,19 +1,28 @@
 import { AppShell } from "@/components/app/AppShell";
 import { Breadcrumbs } from "@/components/app/Breadcrumbs";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useActiveSite } from "@/context/ActiveSiteContext";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Users, TrendingUp, AlertCircle, Activity } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Users, TrendingUp, AlertCircle, Activity, Plus, Upload, Download, Grid3x3, TableIcon, UserCircle, Briefcase, Award, XCircle, CheckCircle } from "lucide-react";
 import { useState, useEffect } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Legend } from "recharts";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function PeopleRolesPage() {
   const [, setLocation] = useLocation();
   const { activeSite } = useActiveSite();
   const [selectedMonth, setSelectedMonth] = useState<string | undefined>();
+  const [activeTab, setActiveTab] = useState("analytics");
+  const [viewMode, setViewMode] = useState<"table" | "matrix">("table");
+  const [selectedMember, setSelectedMember] = useState<any | null>(null);
   
   const { data: user } = useQuery<{ user: any }>({
     queryKey: ['/api/auth/me'],
@@ -33,6 +42,35 @@ export default function PeopleRolesPage() {
     ?.filter((m: string, i: number, arr: string[]) => arr.indexOf(m) === i) // unique
     ?.sort()
     ?.reverse() || [];
+
+  // Staff Matrix queries
+  const { data: staffMembers, isLoading: staffLoading } = useQuery({
+    queryKey: ['/api/staff/members', activeSite?.odsCode],
+    queryFn: async () => {
+      const url = activeSite?.odsCode 
+        ? `/api/staff/members?ods=${activeSite.odsCode}`
+        : '/api/staff/members';
+      return fetch(url, { credentials: 'include' }).then(r => r.json());
+    },
+    enabled: !!activeSite && activeTab === 'staff',
+  });
+
+  const { data: catalog } = useQuery({
+    queryKey: ['/api/staff/catalog'],
+    queryFn: () => fetch('/api/staff/catalog', { credentials: 'include' }).then(r => r.json()),
+    enabled: activeTab === 'staff',
+  });
+
+  const { data: matrix } = useQuery({
+    queryKey: ['/api/staff/matrix', activeSite?.odsCode],
+    queryFn: async () => {
+      const url = activeSite?.odsCode
+        ? `/api/staff/matrix?ods=${activeSite.odsCode}`
+        : '/api/staff/matrix';
+      return fetch(url, { credentials: 'include' }).then(r => r.json());
+    },
+    enabled: !!activeSite && activeTab === 'staff' && viewMode === 'matrix',
+  });
 
   // Auto-select latest month if not already selected (in useEffect to avoid render-time setState)
   useEffect(() => {
@@ -164,56 +202,70 @@ export default function PeopleRolesPage() {
           <div className="flex items-center justify-between mt-2 mb-2">
             <div>
               <h1 className="text-2xl font-semibold">People & Roles</h1>
-              <p className="text-muted-foreground">Workforce capacity and composition</p>
+              <p className="text-muted-foreground">Workforce capacity, composition, and staff matrix</p>
             </div>
-            {/* Month Picker */}
-            <Select 
-              value={selectedMonth || 'latest'} 
-              onValueChange={(v) => setSelectedMonth(v === 'latest' ? undefined : v)}
-              disabled={availableMonths.length === 0}
-            >
-              <SelectTrigger className="w-48" data-testid="select-month">
-                <SelectValue placeholder="Select month" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="latest">
-                  Latest {availableMonths[0] ? `(${availableMonths[0]})` : ''}
-                </SelectItem>
-                {availableMonths.map((month: string) => (
-                  <SelectItem key={month} value={month}>
-                    {new Date(`${month}-01`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+            {activeTab === "analytics" && (
+              <Select 
+                value={selectedMonth || 'latest'} 
+                onValueChange={(v) => setSelectedMonth(v === 'latest' ? undefined : v)}
+                disabled={availableMonths.length === 0}
+              >
+                <SelectTrigger className="w-48" data-testid="select-month">
+                  <SelectValue placeholder="Select month" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="latest">
+                    Latest {availableMonths[0] ? `(${availableMonths[0]})` : ''}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  {availableMonths.map((month: string) => (
+                    <SelectItem key={month} value={month}>
+                      {new Date(`${month}-01`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
         </div>
 
-        {/* Active Site Banner or Error State */}
-        {(detailedError || highError || individualError) ? (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-              <div className="font-semibold">Workforce data not available</div>
-              <div className="text-sm mt-1">
-                No workforce data found for {activeSite.name} ({activeSite.odsCode}) in {selectedMonth || 'the latest dataset'}.
-                Try selecting a different month or re-scan datasets from the Integrations page.
-              </div>
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <Alert className="bg-gradient-to-r from-[#3E4DE5]/10 to-[#00C6C6]/10 border-[#3E4DE5]/20">
-            <Activity className="h-4 w-4" />
-            <AlertDescription>
-              <div className="font-semibold">{activeSite.name} ({activeSite.odsCode})</div>
-              <div className="text-sm text-muted-foreground">
-                List Size: {listSize.toLocaleString()} · Dataset: {workforceHigh?.month || 'Latest'}
-              </div>
-            </AlertDescription>
-          </Alert>
-        )}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          <TabsList data-testid="tabs-people-roles">
+            <TabsTrigger value="analytics" data-testid="tab-analytics">
+              <TrendingUp className="h-4 w-4 mr-2" />
+              Analytics
+            </TabsTrigger>
+            <TabsTrigger value="staff" data-testid="tab-staff-matrix">
+              <Users className="h-4 w-4 mr-2" />
+              Staff Matrix
+            </TabsTrigger>
+          </TabsList>
 
-        {/* Per-1000 FTE Tiles */}
+          <TabsContent value="analytics" className="space-y-6">
+            {/* Active Site Banner or Error State */}
+            {(detailedError || highError || individualError) ? (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  <div className="font-semibold">Workforce data not available</div>
+                  <div className="text-sm mt-1">
+                    No workforce data found for {activeSite.name} ({activeSite.odsCode}) in {selectedMonth || 'the latest dataset'}.
+                    Try selecting a different month or re-scan datasets from the Integrations page.
+                  </div>
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <Alert className="bg-gradient-to-r from-[#3E4DE5]/10 to-[#00C6C6]/10 border-[#3E4DE5]/20">
+                <Activity className="h-4 w-4" />
+                <AlertDescription>
+                  <div className="font-semibold">{activeSite.name} ({activeSite.odsCode})</div>
+                  <div className="text-sm text-muted-foreground">
+                    List Size: {listSize.toLocaleString()} · Dataset: {workforceHigh?.month || 'Latest'}
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* Per-1000 FTE Tiles */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card data-testid="card-fte-gp">
             <CardHeader className="pb-2">
@@ -306,7 +358,7 @@ export default function PeopleRolesPage() {
                     tick={{ fontSize: 12 }}
                   />
                   <YAxis />
-                  <Tooltip />
+                  <RechartsTooltip />
                   <Legend />
                   <Bar dataKey="fte" fill="#3E4DE5" name="FTE" />
                 </BarChart>
@@ -396,6 +448,234 @@ export default function PeopleRolesPage() {
             </p>
           </div>
         )}
+          </TabsContent>
+
+          <TabsContent value="staff" className="space-y-6">
+            {/* Action Bar */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Button 
+                  variant={viewMode === 'table' ? 'default' : 'outline'} 
+                  size="sm"
+                  onClick={() => setViewMode('table')}
+                  data-testid="button-view-table"
+                >
+                  <TableIcon className="h-4 w-4 mr-2" />
+                  List
+                </Button>
+                <Button 
+                  variant={viewMode === 'matrix' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setViewMode('matrix')}
+                  data-testid="button-view-matrix"
+                >
+                  <Grid3x3 className="h-4 w-4 mr-2" />
+                  Matrix
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" data-testid="button-add-staff">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Staff
+                </Button>
+                <Button variant="outline" size="sm" data-testid="button-import-csv">
+                  <Upload className="h-4 w-4 mr-2" />
+                  Import CSV
+                </Button>
+                <Button variant="outline" size="sm" data-testid="button-export-csv">
+                  <Download className="h-4 w-4 mr-2" />
+                  Export CSV
+                </Button>
+              </div>
+            </div>
+
+            {viewMode === 'table' ? (
+              /* List View */
+              staffLoading ? (
+                <Card data-testid="card-staff-loading">
+                  <CardContent className="p-8 text-center text-muted-foreground">
+                    Loading staff members...
+                  </CardContent>
+                </Card>
+              ) : !staffMembers || staffMembers.length === 0 ? (
+                <Card data-testid="card-staff-empty">
+                  <CardContent className="p-8 text-center">
+                    <Users className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                    <h3 className="font-semibold mb-2">No staff members yet</h3>
+                    <p className="text-sm text-muted-foreground mb-4">
+                      Add staff members to track skills, responsibilities, and coverage
+                    </p>
+                    <Button data-testid="button-add-first-staff">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add First Staff Member
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card data-testid="card-staff-list">
+                  <CardHeader>
+                    <CardTitle>Staff Members</CardTitle>
+                    <CardDescription>
+                      {staffMembers.length} staff members · {activeSite?.name}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Table data-testid="table-staff-members">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Name</TableHead>
+                          <TableHead>Role Group</TableHead>
+                          <TableHead>Job Title</TableHead>
+                          <TableHead className="text-right">FTE</TableHead>
+                          <TableHead className="text-right">Skills</TableHead>
+                          <TableHead className="text-right">Responsibilities</TableHead>
+                          <TableHead></TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {staffMembers.map((member: any) => (
+                          <TableRow key={member.id} data-testid={`row-staff-${member.id}`}>
+                            <TableCell className="font-medium">{member.fullName}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{member.roleGroup}</Badge>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">{member.jobTitle || '—'}</TableCell>
+                            <TableCell className="text-right">{member.fte || '—'}</TableCell>
+                            <TableCell className="text-right text-muted-foreground">—</TableCell>
+                            <TableCell className="text-right text-muted-foreground">—</TableCell>
+                            <TableCell className="text-right">
+                              <Button 
+                                variant="ghost" 
+                                size="sm"
+                                onClick={() => setSelectedMember(member)}
+                                data-testid={`button-view-${member.id}`}
+                              >
+                                View
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              )
+            ) : (
+              /* Matrix View */
+              <Card data-testid="card-matrix-view">
+                <CardHeader>
+                  <CardTitle>Skills & Responsibilities Matrix</CardTitle>
+                  <CardDescription>
+                    Comprehensive view of staff capabilities and role ownership
+                  </CardDescription>
+                </CardHeader>
+                <CardContent data-testid="matrix-content">
+                  {!matrix ? (
+                    <div className="p-8 text-center text-muted-foreground">
+                      Loading matrix...
+                    </div>
+                  ) : matrix.rows?.length === 0 ? (
+                    <div className="p-8 text-center text-muted-foreground">
+                      No staff data available for matrix view
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <div className="text-xs text-muted-foreground mb-4">
+                        Matrix view shows skills proficiency and responsibility ownership across all staff
+                      </div>
+                      <div className="border rounded-md p-4 bg-muted/30">
+                        <p className="text-sm">Matrix grid visualization coming soon</p>
+                        <p className="text-xs text-muted-foreground mt-2">
+                          {matrix.rows?.length} staff members · {matrix.columns?.skills?.length} skills · {matrix.columns?.responsibilities?.length} responsibilities
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Coverage & Gaps */}
+            {matrix && viewMode === 'matrix' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Card data-testid="card-coverage-summary">
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <CheckCircle className="h-4 w-4 text-green-600" />
+                      Coverage Summary
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Skills Covered</span>
+                        <span className="font-medium" data-testid="text-skills-covered">
+                          {(matrix.columns?.skills?.length || 0) - (matrix.gaps?.skillsMissing?.length || 0)} / {matrix.columns?.skills?.length || 0}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Responsibilities Owned</span>
+                        <span className="font-medium" data-testid="text-responsibilities-owned">
+                          {(matrix.columns?.responsibilities?.length || 0) - (matrix.gaps?.responsibilitiesUnowned?.length || 0)} / {matrix.columns?.responsibilities?.length || 0}
+                        </span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card data-testid="card-gaps-detected">
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <XCircle className="h-4 w-4 text-amber-600" />
+                      Gaps Detected
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent data-testid="gaps-content">
+                    <div className="space-y-3 text-sm">
+                      {matrix.gaps?.skillsMissing?.length > 0 && (
+                        <div>
+                          <div className="font-medium mb-1">Missing Skills ({matrix.gaps.skillsMissing.length})</div>
+                          <div className="flex flex-wrap gap-1">
+                            {matrix.gaps.skillsMissing.slice(0, 5).map((skill: string) => (
+                              <Badge key={skill} variant="destructive" className="text-xs">
+                                {skill}
+                              </Badge>
+                            ))}
+                            {matrix.gaps.skillsMissing.length > 5 && (
+                              <Badge variant="outline" className="text-xs">
+                                +{matrix.gaps.skillsMissing.length - 5} more
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      {matrix.gaps?.responsibilitiesUnowned?.length > 0 && (
+                        <div>
+                          <div className="font-medium mb-1">Unowned Responsibilities ({matrix.gaps.responsibilitiesUnowned.length})</div>
+                          <div className="flex flex-wrap gap-1">
+                            {matrix.gaps.responsibilitiesUnowned.slice(0, 3).map((resp: string) => (
+                              <Badge key={resp} variant="destructive" className="text-xs">
+                                {resp}
+                              </Badge>
+                            ))}
+                            {matrix.gaps.responsibilitiesUnowned.length > 3 && (
+                              <Badge variant="outline" className="text-xs">
+                                +{matrix.gaps.responsibilitiesUnowned.length - 3} more
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      {!matrix.gaps?.skillsMissing?.length && !matrix.gaps?.responsibilitiesUnowned?.length && (
+                        <p className="text-muted-foreground">No gaps detected</p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
       </div>
     </AppShell>
   );
