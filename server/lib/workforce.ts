@@ -203,7 +203,7 @@ export function getWorkforceHigh(odsCode: string, month?: string): any | null {
 }
 
 /**
- * Read and parse workforce individual CSV and aggregate demographics for a practice
+ * Read and parse workforce individual CSV and aggregate demographics (national-level data)
  */
 export function getWorkforceIndividual(odsCode: string, month?: string): any | null {
   try {
@@ -218,20 +218,21 @@ export function getWorkforceIndividual(odsCode: string, month?: string): any | n
       return null;
     }
 
-    // Note: Individual-level data doesn't have practice-level filtering
-    // We'll need to aggregate by ICB or another level
-    // For now, return a message indicating this is aggregated data only
+    // Note: Individual-level data is national-level (not practice-specific)
+    // We aggregate all records to calculate workforce demographics
     
     const content = fs.readFileSync(filePath, 'utf-8');
     const cleanContent = content.replace(/^\uFEFF/, '');
     
+    // Process FULL dataset - no row limit
     const records = parseCsv(cleanContent, {
       columns: true,
       skip_empty_lines: true,
       trim: true,
-      relax_quotes: true,
-      to: 1000 // Limit for performance - just need aggregate demographics
+      relax_quotes: true
     }) as WorkforceIndividualRow[];
+
+    console.log(`Processing ${records.length} individual workforce records for ${monthToUse}`);
 
     // Aggregate demographics by staff group
     const demographics: { [group: string]: { fte60plusPct: number; femalePct: number } } = {};
@@ -259,16 +260,17 @@ export function getWorkforceIndividual(odsCode: string, month?: string): any | n
     // Calculate percentages
     for (const [group, stats] of Object.entries(groupStats)) {
       demographics[group] = {
-        fte60plusPct: stats.total > 0 ? (stats.age60plus / stats.total) * 100 : 0,
-        femalePct: stats.total > 0 ? (stats.female / stats.total) * 100 : 0
+        fte60plusPct: stats.total > 0 ? Math.round((stats.age60plus / stats.total) * 1000) / 10 : 0, // Round to 1 decimal
+        femalePct: stats.total > 0 ? Math.round((stats.female / stats.total) * 1000) / 10 : 0 // Round to 1 decimal
       };
     }
 
     return {
       ods: odsCode,
       month: monthToUse,
+      totalRecords: records.length,
       demographics,
-      note: 'Individual-level data aggregated across all practices (not practice-specific)'
+      note: 'Individual-level data aggregated across all practices (national-level workforce demographics)'
     };
   } catch (error) {
     console.error(`Error reading workforce individual for ${odsCode}:`, error);

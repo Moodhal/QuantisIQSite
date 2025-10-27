@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, cohortLdAhc, cohortCareHomeQa, opsAppointments, opsTelephony, opsNhsApp } from "@shared/schema";
 import { scanAndImport } from "./lib/ingest";
 import { getWorkforceDetailed, getWorkforceHigh, getWorkforceIndividual } from "./lib/workforce";
+import { getOdsPractice, searchOdsPractices, getActivePractices } from "./lib/ods";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -1516,6 +1517,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Workforce individual error:', error);
       res.status(500).json({ error: 'Failed to fetch workforce individual data', message: String(error) });
+    }
+  });
+
+  // ODS endpoints - read from epraccur.csv
+  app.get("/api/ods/:ods", authMiddleware, (req, res) => {
+    try {
+      const { ods } = req.params;
+      
+      const practice = getOdsPractice(ods);
+      
+      if (!practice) {
+        return res.status(404).json({ 
+          error: 'Practice not found in epraccur',
+          ods
+        });
+      }
+      
+      res.json(practice);
+    } catch (error) {
+      console.error('ODS lookup error:', error);
+      res.status(500).json({ error: 'Failed to fetch ODS practice data', message: String(error) });
+    }
+  });
+
+  app.get("/api/ods/search/:query", authMiddleware, (req, res) => {
+    try {
+      const { query } = req.params;
+      const { limit } = req.query;
+      
+      const practices = searchOdsPractices(query, limit ? parseInt(limit as string) : 50);
+      
+      res.json({
+        query,
+        count: practices.length,
+        practices
+      });
+    } catch (error) {
+      console.error('ODS search error:', error);
+      res.status(500).json({ error: 'Failed to search ODS practices', message: String(error) });
+    }
+  });
+
+  app.get("/api/ods/active/list", authMiddleware, (req, res) => {
+    try {
+      const { limit } = req.query;
+      
+      const practices = getActivePractices(limit ? parseInt(limit as string) : 1000);
+      
+      res.json({
+        count: practices.length,
+        practices
+      });
+    } catch (error) {
+      console.error('Active practices error:', error);
+      res.status(500).json({ error: 'Failed to fetch active practices', message: String(error) });
     }
   });
 
