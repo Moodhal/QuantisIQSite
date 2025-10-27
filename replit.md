@@ -111,6 +111,35 @@ QuantisIQ is a comprehensive digital health transformation solution. It features
         - Integrated with Active Site context for practice-specific analytics
     - **Data Directories**: `/data/gpar/`, `/data/listsize/`, `/data/gpps/` for CSV storage
     - **Insert Schemas**: Complete Drizzle-Zod insert schemas for all 10 cohort/ops tables with proper type inference
+- **Staff Matrix System** (October 27, 2025):
+    - **Database Schema**: 5 PostgreSQL tables for comprehensive staff capability tracking:
+        - `staff_members` - Core staff roster (id, orgId, siteOds, fullName, email, phone, jobTitle, roleGroup, employmentType, fte, startDate, notes)
+        - `staff_skills_catalog` - Centralized skills library (36 clinical/admin skills with categories and recommended roles)
+        - `staff_responsibilities_catalog` - Leadership/governance roles catalog (25 responsibilities)
+        - `staff_skills` - Staff-skill junction with proficiency levels (1-4: Beginner/Intermediate/Advanced/Expert) and training need flags
+        - `staff_responsibilities` - Staff-responsibility junction with ownership flags
+    - **Catalog Auto-Loader**: Server startup process (`server/lib/staff-catalog-loader.ts`) automatically populates skills/responsibilities catalogs from CSV seed files if tables are empty
+    - **Backend APIs** (14 RESTful endpoints):
+        - `GET /api/staff/catalog` - Skills, responsibilities, and role-based skill packs
+        - `GET/POST /api/staff/members` - Staff CRUD with org/site isolation
+        - `PUT/DELETE /api/staff/members/:id` - Update/delete staff
+        - `GET/POST /api/staff/members/:id/skills` - Skills management with proficiency tracking
+        - `DELETE /api/staff/members/:id/skills/:skillKey` - Remove skill
+        - `GET/POST /api/staff/members/:id/responsibilities` - Responsibilities with ownership flags
+        - `DELETE /api/staff/members/:id/responsibilities/:key` - Remove responsibility
+        - `GET /api/staff/matrix` - Aggregated matrix view with coverage metrics and gap detection
+        - `POST /api/staff/import` - CSV bulk import
+        - `GET /api/staff/export` - CSV export
+    - **People & Roles Page** (`/discover/people-roles`): Tabbed interface with Analytics (NHSE workforce data) and Staff Matrix
+        - **List View**: Staff table with Name, Role Group, Job Title, FTE, Skills Count, Responsibilities Count
+        - **Matrix View**: Grid visualization toggle with skills proficiency and responsibility ownership across all staff
+        - **Coverage Metrics**: Skills covered/total, responsibilities owned/total with FTE calculations
+        - **Gaps Detection**: Missing skills and unowned responsibilities highlighted with badge UI
+        - **Action Bar**: Add Staff, Import CSV, Export CSV, List/Matrix toggle buttons
+        - **Empty States**: Onboarding-friendly prompts for first staff member addition
+    - **Data Flow**: TanStack Query-based data fetching, multi-tenant org/site filtering, role-based access control (ORG_ADMIN for mutations)
+    - **Seed Data**: `/data/staff/` directory with skills_catalog_seed.csv (36 skills), responsibilities_catalog_seed.csv (25 responsibilities), staff_import_template.csv
+    - **Testing Instrumentation**: Comprehensive data-testid coverage on all interactive elements (tabs, buttons, toggles, table rows, cards, metrics) for automated testing
 
 ## External Dependencies
 - **Database**: PostgreSQL database managed by Neon for persistent data storage, utilizing WebSocket connection pooling.

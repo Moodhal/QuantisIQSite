@@ -24,7 +24,7 @@ export default function PeopleRolesPage() {
   const [viewMode, setViewMode] = useState<"table" | "matrix">("table");
   const [selectedMember, setSelectedMember] = useState<any | null>(null);
   
-  const { data: user } = useQuery<{ user: any }>({
+  const { data: user, isLoading: userLoading } = useQuery<{ user: any }>({
     queryKey: ['/api/auth/me'],
   });
 
@@ -134,6 +134,10 @@ export default function PeopleRolesPage() {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     setLocation('/login');
   };
+
+  if (userLoading) {
+    return null;
+  }
 
   if (!user?.user) {
     setLocation('/login');
