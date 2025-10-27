@@ -36,7 +36,7 @@ const navSections = [
       { id: "overview", label: "Overview", icon: Home, path: "/discover/overview" },
       { id: "practice", label: "Practice Profile", icon: Building2, path: "/discover/practice-profile" },
       { id: "population", label: "Population & Needs", icon: HeartPulse, path: "/discover/population-needs" },
-      { id: "access", label: "Access & Triage Analytics", icon: Clock, path: "/discover/access-triage" },
+      { id: "access", label: "Access & Triage", icon: Clock, path: "/discover/access-triage" },
       { id: "people", label: "People & Roles", icon: Users, path: "/discover/people-roles" },
     ],
   },
@@ -223,7 +223,7 @@ export function AppShell({ children, user, onLogout }: AppShellProps) {
                       <button
                         key={item.id}
                         onClick={() => setLocation(item.path)}
-                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
+                        className={`w-full flex items-center justify-start text-left gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
                           isActive
                             ? 'bg-gradient-to-r from-[#3E4DE5] to-[#00C6C6] text-white'
                             : 'text-slate-700 hover-elevate'
