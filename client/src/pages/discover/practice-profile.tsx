@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Building2, MapPin, AlertCircle } from "lucide-react";
+import { Building2, MapPin, AlertCircle, Phone, Users, Building } from "lucide-react";
 import { SitesTab } from "@/components/app/settings/SitesTab";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -31,6 +31,20 @@ export default function PracticeProfilePage() {
 
   const { data: sites } = useQuery<{ data: any[] }>({
     queryKey: ['/api/sites'],
+  });
+
+  // Fetch workforce detailed data for active site (contains PCN/ICB)
+  const { data: workforceData } = useQuery({
+    queryKey: ['/api/workforce', activeSite?.odsCode, 'detailed'],
+    queryFn: () => fetch(`/api/workforce/${activeSite?.odsCode}/detailed`, { credentials: 'include' }).then(r => r.json()),
+    enabled: !!activeSite?.odsCode,
+  });
+
+  // Fetch ODS data for active site (contains address/phone)
+  const { data: odsData } = useQuery({
+    queryKey: ['/api/ods', activeSite?.odsCode],
+    queryFn: () => fetch(`/api/ods/${activeSite?.odsCode}`, { credentials: 'include' }).then(r => r.json()),
+    enabled: !!activeSite?.odsCode,
   });
 
   const updateSiteMutation = useMutation({
@@ -210,6 +224,121 @@ export default function PracticeProfilePage() {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {/* Practice Details - NHSE Data */}
+        {activeSite && (workforceData || odsData) && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Workforce Data Card */}
+            {workforceData && (
+              <Card data-testid="card-workforce-details">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="h-5 w-5 text-[#3E4DE5]" />
+                    Workforce & Geography
+                  </CardTitle>
+                  <CardDescription>
+                    From NHSE Workforce Dataset {workforceData.month}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div>
+                    <div className="text-sm text-muted-foreground">Practice Name</div>
+                    <div className="font-medium">{workforceData.practice?.name}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground">List Size</div>
+                    <div className="font-medium" data-testid="text-list-size">
+                      {workforceData.listSize?.toLocaleString()}
+                    </div>
+                  </div>
+                  {workforceData.practice?.pcnName && (
+                    <div>
+                      <div className="text-sm text-muted-foreground">Primary Care Network</div>
+                      <div className="font-medium" data-testid="text-pcn">
+                        {workforceData.practice.pcnName}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Code: {workforceData.practice.pcnCode}
+                      </div>
+                    </div>
+                  )}
+                  {workforceData.practice?.icbName && (
+                    <div>
+                      <div className="text-sm text-muted-foreground">Integrated Care Board</div>
+                      <div className="font-medium" data-testid="text-icb">
+                        {workforceData.practice.icbName}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Code: {workforceData.practice.icbCode}
+                      </div>
+                    </div>
+                  )}
+                  {workforceData.practice?.regionName && (
+                    <div>
+                      <div className="text-sm text-muted-foreground">NHS Region</div>
+                      <div className="font-medium">{workforceData.practice.regionName}</div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* ODS Data Card */}
+            {odsData && (
+              <Card data-testid="card-ods-details">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Building className="h-5 w-5 text-[#00C6C6]" />
+                    Contact & Location
+                  </CardTitle>
+                  <CardDescription>
+                    From NHS ODS (Organisation Data Service)
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div>
+                    <div className="text-sm text-muted-foreground">ODS Code</div>
+                    <div className="font-medium">{odsData.ods}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground">Status</div>
+                    <div className="font-medium" data-testid="text-status">
+                      {odsData.status === 'A' ? '✓ Active' : odsData.status}
+                    </div>
+                  </div>
+                  {odsData.address?.full && (
+                    <div>
+                      <div className="text-sm text-muted-foreground flex items-center gap-1">
+                        <MapPin className="h-3 w-3" />
+                        Address
+                      </div>
+                      <div className="text-sm" data-testid="text-address">
+                        {odsData.address.full}
+                      </div>
+                    </div>
+                  )}
+                  {odsData.phone && (
+                    <div>
+                      <div className="text-sm text-muted-foreground flex items-center gap-1">
+                        <Phone className="h-3 w-3" />
+                        Contact
+                      </div>
+                      <div className="text-sm" data-testid="text-phone">
+                        {odsData.phone}
+                      </div>
+                    </div>
+                  )}
+                  {odsData.openDate && (
+                    <div>
+                      <div className="text-sm text-muted-foreground">Opened</div>
+                      <div className="text-sm">{odsData.openDate}</div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </div>
         )}
 
         {/* Organization Details */}

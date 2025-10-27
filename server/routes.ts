@@ -12,6 +12,8 @@ import crypto from "crypto";
 import fetch from "node-fetch";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
+import fs from "fs";
+import path from "path";
 
 const JWT_SECRET = process.env.JWT_SECRET || "quantisiq-dev-secret-key-change-in-production";
 const IS_DEV = process.env.APP_ENV !== "prod" && process.env.NODE_ENV !== "production";
@@ -1436,6 +1438,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GET endpoint to retrieve ingest manifest
+  app.get("/api/admin/ingest/manifest", authMiddleware, (req, res) => {
+    try {
+      const manifestPath = path.join(process.cwd(), 'server', 'logs', 'ingest-manifest.json');
+      if (!fs.existsSync(manifestPath)) {
+        return res.json({ files: [], lastScan: null });
+      }
+      
+      const manifestData = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+      res.json(manifestData);
+    } catch (error) {
+      console.error('Manifest read error:', error);
+      res.status(500).json({ error: 'Failed to read manifest', message: String(error) });
+    }
+  });
+
   // POST endpoint to manually re-scan and import NHSE datasets
   app.post("/api/admin/ingest/rescan", authMiddleware, async (req, res) => {
     try {
@@ -1575,7 +1593,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // GET endpoint for aggregated cohort prevalence data
+  // GET endpoint for aggregated cohort prevalence data + demographics
   app.get("/api/population-needs/:odsCode", authMiddleware, async (req, res) => {
     try {
       const { odsCode } = req.params;
@@ -1591,6 +1609,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         return eq(table.odsCode, odsCode);
       };
+
+      // Fetch workforce detailed data for demographics (age/gender structure)
+      const workforceData = getWorkforceDetailed(odsCode);
 
       // Fetch cohort counts in parallel
       const [
@@ -1615,21 +1636,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         db.select().from(cohortCareHomeQa).where(buildWhere(cohortCareHomeQa)),
       ]);
 
-      // Get list size (would typically come from a list size table or API)
-      // For now, we'll use a default of 10,000 or calculate from unique hashedIds
-      const allHashedIds = new Set([
-        ...houseboundData.map(r => r.hashedId),
-        ...carersData.map(r => r.hashedId),
-        ...veteransData.map(r => r.hashedId),
-        ...aisData.map(r => r.hashedId),
-        ...radfData.map(r => r.hashedId),
-        ...homelessnessData.map(r => r.hashedId),
-        ...asylumRefugeeData.map(r => r.hashedId),
-        ...ldAhcData.map(r => r.hashedId),
-        ...careHomeQaData.map(r => r.hashedId),
-      ]);
+      // Get list size from workforce data if available, otherwise calculate from unique hashedIds
+      let listSize = 10000; // Default
       
-      const listSize = allHashedIds.size > 0 ? allHashedIds.size : 10000; // Default to 10k if no data
+      if (workforceData) {
+        listSize = workforceData.listSize;
+      } else {
+        const allHashedIds = new Set([
+          ...houseboundData.map(r => r.hashedId),
+          ...carersData.map(r => r.hashedId),
+          ...veteransData.map(r => r.hashedId),
+          ...aisData.map(r => r.hashedId),
+          ...radfData.map(r => r.hashedId),
+          ...homelessnessData.map(r => r.hashedId),
+          ...asylumRefugeeData.map(r => r.hashedId),
+          ...ldAhcData.map(r => r.hashedId),
+          ...careHomeQaData.map(r => r.hashedId),
+        ]);
+        
+        if (allHashedIds.size > 0) {
+          listSize = allHashedIds.size;
+        }
+      }
 
       // Calculate prevalence and per-1k rates
       const cohorts = {
@@ -1671,11 +1699,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         },
       };
 
+      // Build demographics response
+      const demographics = workforceData ? {
+        month: workforceData.month,
+        listSize,
+        ageBands: {
+          male: workforceData.ageBands.male,
+          female: workforceData.ageBands.female,
+          unknownGender: workforceData.ageBands.unknownGender
+        },
+        totals: {
+          male: workforceData.ageBands.male.total,
+          female: workforceData.ageBands.female.total,
+          malePercent: ((workforceData.ageBands.male.total / listSize) * 100).toFixed(1),
+          femalePercent: ((workforceData.ageBands.female.total / listSize) * 100).toFixed(1)
+        }
+      } : null;
+
       res.json({
         odsCode,
         uploadMonth: uploadMonth || 'latest',
         listSize,
         cohorts,
+        demographics,
       });
     } catch (error) {
       console.error('Population needs data fetch error:', error);
