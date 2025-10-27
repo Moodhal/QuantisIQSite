@@ -1,0 +1,131 @@
+Goal
+1) Make /discover/population-needs render inside AppShell with standard top chips (Discover | Design | Decide | Deliver | Drive), left sidebar, and Breadcrumbs to match the rest of Discover.
+2) Fix left-nav label alignment (text must be left aligned; no centered labels).
+3) Under Discover → People & Roles, convert the page to **Tabs**:
+   • Tab A: “Analytics” (keep the current charts/tiles exactly as they are)
+   • Tab B: “Staff Matrix” (new feature described below)
+
+––––– PART A — Navigation fixes –––––
+Population & Needs page:
+- Ensure the route component for /discover/population-needs is wrapped by AppShell and renders:
+  <Breadcrumbs items={[{ label: "Discover", href: "/discover/overview" }, { label: "Population & Needs" }]} />
+- Use the same page container spacing as Access & Triage.
+- If there’s a page-specific layout bypassing the shell, remove it.
+
+Left nav alignment:
+- Inspect the sidebar item component. Remove any 'text-center' or 'justify-center' usage; enforce `justify-start text-left` on label container.
+- Verify “Access & Triage Analytics” and all other labels are left-aligned.
+
+––––– PART B — People & Roles → Staff Matrix –––––
+Create a second tab within the People & Roles page:
+- Tabs: [Analytics] [Staff Matrix]
+- Route may be /discover/people-roles?tab=matrix or /discover/people-roles/staff-matrix (either OK). Sidebar highlight remains on “People & Roles”.
+- Breadcrumbs: Discover → People & Roles → Staff Matrix
+
+Data model (add to shared/schema.ts or equivalent):
+tables:
+  staff_members (
+    id uuid pk, orgId fk, siteOds text, fullName text not null,
+    email text, phone text, jobTitle text, roleGroup text check in ('GP','Nurse','Direct Patient Care','Admin/Non-Clinical','Pharmacist','HCA','Paramedic','PM/Leadership','Other'),
+    employmentType text, fte numeric, startDate date, notes text,
+    createdAt, updatedAt
+  )
+  staff_skills_catalog (key text pk, name text, category text, recommendedRoles text, description text)
+  staff_responsibilities_catalog (key text pk, name text, description text)
+  staff_skills (
+    id uuid pk, memberId fk, skillKey text fk, proficiency smallint default 2,  -- 0 none,1 basic,2 competent,3 advanced
+    trainingNeed boolean default false, verifiedOn date, verifier text, notes text
+  )
+  staff_responsibilities (
+    id uuid pk, memberId fk, responsibilityKey text fk, isOwner boolean default true, notes text
+  )
+
+Seed data:
+- Create repo files under /data/staff/:
+  • skills_catalog_seed.csv
+  • responsibilities_catalog_seed.csv
+  • staff_import_template.csv
+- Seed content (skills) must include clinical triage, minor illness, home visits, care-home rounds, LTC reviews (asthma, COPD, diabetes, hypertension, LD AHC, SMI), women’s health (HRT/contraception, smears), immunisations (child/adult), phlebotomy, ECG, spirometry, wound care, ear irrigation, INR, joint injections, minor surgery, pharmacy skills (SMR, reconciliation, repeat authorisation), admin skills (Docman, e-RS triage, recall, summarising/coding, registrations, SAR, care navigation), digital/EHR (EMIS reporting/protocols, S1 reporting, Ardens, OC admin, telephony admin, NHS App admin, website admin), leadership/safety (safeguarding L3 adults/children, infection control, prescribing lead, clinical safety officer, IG/DPO, QI lead, CQC manager, training coordinator, complaints, PCN liaison, IIF lead, digital lead), and a generic “Additional languages” skill.
+- Responsibilities seed must include: clinical triage lead, on-the-day rota lead, recall manager, cancer screening lead, LD AHC lead, immunisations lead, safeguarding adults lead, safeguarding children lead, infection control lead, prescribing/meds optimisation lead, IG/DPO lead, telephony lead, online consultation lead, NHS App champion, CQC registered manager, training/CPD coordinator, complaints & learning lead, PCN liaison, IIF/PCN dashboard lead, digital transformation lead.
+- On server start, if catalog tables are empty, load from these CSVs.
+
+API (add to server/routes.ts):
+GET  /api/staff/catalog                -> { skills:[...], responsibilities:[...], packs:{ byRoleGroup:{GP:[skillKey...], Nurse:[...], ...} } }
+  - Provide simple "skill packs" arrays for GP, ANP, Pharmacist, Nurse, HCA, Admin, PM based on the seed’s RecommendedRoles.
+
+GET  /api/staff/members                -> list all members for org/site (filter by active site ODS if provided via query ?ods=)
+POST /api/staff/members                -> create (validate fullName & roleGroup)
+PUT  /api/staff/members/:id            -> update
+DELETE /api/staff/members/:id          -> delete
+
+GET  /api/staff/members/:id/skills     -> list skills with proficiency/trainingNeed/verifiedOn
+POST /api/staff/members/:id/skills     -> upsert array of {skillKey, proficiency, trainingNeed, verifiedOn, verifier, notes}
+DELETE /api/staff/members/:id/skills/:skillKey
+
+GET  /api/staff/members/:id/responsibilities
+POST /api/staff/members/:id/responsibilities -> upsert array of {responsibilityKey, isOwner, notes}
+DELETE /api/staff/members/:id/responsibilities/:responsibilityKey
+
+POST /api/staff/import                 -> accept CSV shaped like staff_import_template.csv, create/update by StaffID or (FullName+JobTitle), returns counts and errors
+GET  /api/staff/export                 -> export members with skills/responsibilities (wide or long; choose long)
+
+GET  /api/staff/matrix?ods=<code>      -> server-aggregated matrix view:
+   { columns:{ skills:[skillKey...], responsibilities:[key...] },
+     rows:[ { member:{id,fullName,jobTitle,roleGroup,fte}, skills:{skillKey:{has:true,prof:2,need:false}}, responsibilities:{key:{owner:true}} } ],
+     coverage:{ skillKey:{count, fteSum}, responsibilityKey:{owners} },
+     gaps:{ skillsMissing:[skillKey...], responsibilitiesUnowned:[key...] }
+   }
+
+Auth
+- Only org admin can create/update/delete/import; others read-only.
+
+Front-end — Staff Matrix tab (client/src/pages/discover/people-roles.tsx or a sub-route):
+- Breadcrumbs as above.
+- Controls bar: Active Site pill (ODS/name), search, filter by RoleGroup, and buttons:
+  • “+ Add Staff” (dialog)
+  • “Import CSV” (uses POST /api/staff/import; show “Download template” link to /data/staff/staff_import_template.csv)
+  • “Export CSV”
+  • “Toggle Matrix / List”
+- Staff list table (name, role group, job title, FTE, responsibilities badges, last verified) with row Actions: Edit | Delete
+- Clicking a row opens a right-side **Staff Drawer** with tabs:
+  1) **Profile**: fullName, roleGroup (select), jobTitle, FTE, employment type, email/phone, startDate, site ODS, notes
+  2) **Skills**: 
+     - Typeahead + chips from skills catalog
+     - Proficiency selector (None/Basic/Competent/Advanced)
+     - “Training need” toggle
+     - “Quick add pack” dropdown (GP / Nurse / Pharmacist / HCA / Admin / PM) which adds a recommended set of skills
+  3) **Responsibilities**:
+     - Toggle buttons per responsibility (isOwner star)
+     - At least one owner check across the practice (show warning if none)
+  Save/Cancel buttons; toast on success/failure.
+
+- **Matrix view** (toggle):
+  • Columns: top section responsibilities (small star badge), then key skills (limit to ~12 most important by default with “Choose columns” to add/remove)
+  • Cells: 
+      - Solid tick for proficiency ≥2 
+      - Outline tick for proficiency 1
+      - Amber dot for trainingNeed=true
+      - Star if isOwner for that responsibility
+  • Top summary chips: e.g., “Smear: 3 staff (2.6 FTE)”, “Clinical triage lead: Sarah C.”, etc.
+  • “Gaps” box: responsibilities with no owner; critical skills with coverage < threshold (configurable).
+
+- Design strictly matches existing app (cards, tiles, spacing, shadows). Add data-testid:
+  people-roles-tabs, staff-matrix-add, staff-matrix-import, staff-matrix-export,
+  staff-matrix-table, staff-matrix-toggle, staff-matrix-cell-<memberId>-<key>,
+  staff-drawer-skills, staff-drawer-resp.
+
+Validation & UX
+- If skills catalog missing, show inline action “Load default catalog” that calls a POST to seed from the CSV.
+- On import errors, show a downloadable error CSV.
+- Multi-role reality is handled via skills/responsibilities, not by duplicating one person.
+
+QA
+- Population & Needs shows in AppShell with breadcrumbs matching Access & Triage.
+- Left-nav labels left-aligned.
+- Staff Matrix:
+  • Add a staff member, assign skills via chips, set a responsibility owner → reflected immediately in matrix.
+  • Import CSV (from template) creates multiple members.
+  • Export CSV works.
+  • Gaps panel flags any responsibilities with no owner.
+
+Please implement all of the above with no “coming soon” text and clear, specific error messages. Keep styles consistent with the rest of the site.
