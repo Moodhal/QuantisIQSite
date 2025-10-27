@@ -15,15 +15,17 @@ import { Users, TrendingUp, AlertCircle, Activity, Plus, Upload, Download, Grid3
 import { useState, useEffect } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Legend } from "recharts";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { AddStaffDialog } from "@/components/app/AddStaffDialog";
 
 export default function PeopleRolesPage() {
   const [, setLocation] = useLocation();
   const { activeSite } = useActiveSite();
   const [selectedMonth, setSelectedMonth] = useState<string | undefined>();
   const [activeTab, setActiveTab] = useState("analytics");
-  const [viewMode, setViewMode] = useState<"table" | "matrix">("table");
-  const [selectedMember, setSelectedMember] = useState<any | null>(null);
-  
+  const [viewMode, setViewMode] = useState<'table' | 'matrix'>('table');
+  const [selectedMember, setSelectedMember] = useState<any>(null);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+
   const { data: user, isLoading: userLoading } = useQuery<{ user: any }>({
     queryKey: ['/api/auth/me'],
   });
@@ -478,7 +480,7 @@ export default function PeopleRolesPage() {
                 </Button>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" data-testid="button-add-staff">
+                <Button variant="outline" size="sm" data-testid="button-add-staff" onClick={() => setIsAddOpen(true)}>
                   <Plus className="h-4 w-4 mr-2" />
                   Add Staff
                 </Button>
@@ -509,7 +511,7 @@ export default function PeopleRolesPage() {
                     <p className="text-sm text-muted-foreground mb-4">
                       Add staff members to track skills, responsibilities, and coverage
                     </p>
-                    <Button data-testid="button-add-first-staff">
+                    <Button onClick={() => setIsAddOpen(true)} data-testid="button-add-first-staff">
                       <Plus className="h-4 w-4 mr-2" />
                       Add First Staff Member
                     </Button>
@@ -681,6 +683,13 @@ export default function PeopleRolesPage() {
           </TabsContent>
         </Tabs>
       </div>
+      <AddStaffDialog 
+        isOpen={isAddOpen} 
+        onClose={() => setIsAddOpen(false)} 
+        site={activeSite}
+        queryClient={queryClient}
+        catalog={catalog}
+      />
     </AppShell>
   );
 }
