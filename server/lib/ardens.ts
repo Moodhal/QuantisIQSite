@@ -380,17 +380,65 @@ const TOTAL_SYNONYMS: Record<string, string[]> = {
  * Positive category synonyms for computing cohort totals
  * Used to sum only "positive" rows (exclude "not housebound", exclusions, etc.)
  * Maps cohort names to category labels that indicate positive membership
+ * Mirrors TOTAL_SYNONYMS to ensure comprehensive coverage
  */
 export const POSITIVE_SYNONYMS: Record<string, string[]> = {
-  housebound: ['housebound', 'requires home visit', 'home visit required', 'homebound'],
-  eol: ['end of life', 'eol', 'palliative', 'on eol register'],
-  care_home: ['care home', 'care-home resident', 'residential home', 'nursing home'],
-  ld: ['learning disability', 'ld register', 'ld'],
-  veterans: ['veteran', 'veterans', 'armed forces veterans'],
-  language_not_english: ['main language not english', 'primary language not english', 'not english'],
-  wheelchair: ['wheelchair users', 'wheelchair user', 'wheelchair dependent', 'wheelchair'],
-  homeless: ['homeless', 'unstably housed', 'no fixed abode', 'nfa'],
-  asylum_refugee: ['asylum', 'asylum seeker', 'refugee', 'asylum/refugee']
+  housebound: [
+    'housebound',
+    'requires home visit',
+    'patients requiring home visit',
+    'home visit required',
+    'homebound'
+  ],
+  eol: [
+    'end of life',
+    'eol',
+    'palliative',
+    'on eol register',
+    'palliative register'
+  ],
+  care_home: [
+    'care home',
+    'care-home resident',
+    'care home residents',
+    'residential home',
+    'nursing home'
+  ],
+  ld: [
+    'learning disability',
+    'ld register',
+    'ld'
+  ],
+  veterans: [
+    'veterans',
+    'armed forces veterans',
+    'military veterans',
+    'veteran'
+  ],
+  language_not_english: [
+    'main language not english',
+    'primary language not english',
+    'not english'
+  ],
+  wheelchair: [
+    'wheelchair users',
+    'wheelchair user',
+    'wheelchair dependent',
+    'wheelchair'
+  ],
+  homeless: [
+    'homeless',
+    'unstably housed',
+    'no fixed abode',
+    'nfa'
+  ],
+  asylum_refugee: [
+    'asylum',
+    'asylum seeker',
+    'refugee',
+    'resettled',
+    'asylum/refugee'
+  ]
 };
 
 /**
@@ -405,19 +453,29 @@ export function pickPositiveCount(
   facts: { dimension: string; category: string; count: number }[]
 ): number {
   // 1) If we have an explicit total row, use it
-  const total = facts.find(f => f.dimension === 'status' && f.category === 'total');
+  const total = facts.find(f => f.dimension === 'status' && normaliseLabel(f.category) === 'total');
   if (total) return total.count;
 
   // 2) Else, sum only rows that match the "positive" category synonyms (status dimension only)
   const syns = (POSITIVE_SYNONYMS[cohort] || []).map(s => s.toLowerCase());
-  if (syns.length) {
-    return facts
-      .filter(f => f.dimension === 'status' && syns.some(s => f.category.toLowerCase().includes(s)))
-      .reduce((a, b) => a + b.count, 0);
+  if (syns.length > 0) {
+    const statusFacts = facts.filter(f => f.dimension === 'status');
+    const positiveFacts = statusFacts.filter(f => {
+      const normalized = normaliseLabel(f.category);
+      
+      // Match if the normalized label exactly equals a synonym
+      return syns.some(s => normalized === s);
+    });
+    
+    // If no positive matches found, return 0 (cohort has no members)
+    if (positiveFacts.length === 0) return 0;
+    
+    return positiveFacts.reduce((sum, f) => sum + f.count, 0);
   }
 
   // 3) Fallback: if no mapping, sum all facts (legacy behaviour)
-  return facts.reduce((a, b) => a + b.count, 0);
+  if (facts.length === 0) return 0;
+  return facts.reduce((sum, f) => sum + f.count, 0);
 }
 
 /**

@@ -2105,10 +2105,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get last updated timestamp
       const lastUpdated = facts.length > 0 ? facts[0].importedAt : null;
 
-      // Process facts: for age_bands with '|' separator, group by sex
+      // Process facts: for age_bands cohort with age_band dimension and '|' separator, split sex/ageBand
       const processedFacts = facts.map(f => {
-        // Check if category contains '|' (sex|age_band format)
-        if (cohort === 'age_bands' && f.category.includes('|')) {
+        // Only split '|' for age_band dimension in age_bands cohort
+        if (cohort === 'age_bands' && f.dimension === 'age_band' && f.category.includes('|')) {
           const [sex, ageBand] = f.category.split('|');
           return {
             dimension: f.dimension,
@@ -2277,9 +2277,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const monthDir = path.join('data', 'cohorts', ods as string, cohort as string, month as string);
       try {
         await fs.rm(monthDir, { recursive: true, force: true });
-      } catch (fsError) {
-        // If directory doesn't exist, that's fine - we're deleting it anyway
-        console.log('Raw files directory not found (already deleted):', monthDir);
+      } catch (fsError: any) {
+        // force:true means ENOENT (not found) is treated as success
+        // Only log if it's a different error
+        if (fsError.code !== 'ENOENT') {
+          console.error('Error removing raw files directory:', fsError);
+        }
       }
 
       // Fetch updated file history
