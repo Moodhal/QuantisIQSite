@@ -17,6 +17,7 @@ import { promises as fs } from "fs";
 import * as fsSync from "fs";
 import path from "path";
 import multer from "multer";
+import { parse as parseCsv } from "csv-parse/sync";
 
 const JWT_SECRET = process.env.JWT_SECRET || "quantisiq-dev-secret-key-change-in-production";
 const IS_DEV = process.env.APP_ENV !== "prod" && process.env.NODE_ENV !== "production";
