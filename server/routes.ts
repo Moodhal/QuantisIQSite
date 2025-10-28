@@ -14,6 +14,7 @@ import fetch from "node-fetch";
 import { db } from "./db";
 import { eq, and, desc, sql as sqlDrizzle } from "drizzle-orm";
 import { promises as fs } from "fs";
+import * as fsSync from "fs";
 import path from "path";
 import multer from "multer";
 
@@ -1446,11 +1447,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/admin/ingest/manifest", authMiddleware, (req, res) => {
     try {
       const manifestPath = path.join(process.cwd(), 'server', 'logs', 'ingest-manifest.json');
-      if (!fs.existsSync(manifestPath)) {
+      if (!fsSync.existsSync(manifestPath)) {
         return res.json({ files: [], lastScan: null });
       }
       
-      const manifestData = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+      const manifestData = JSON.parse(fsSync.readFileSync(manifestPath, 'utf-8'));
       res.json(manifestData);
     } catch (error) {
       console.error('Manifest read error:', error);
@@ -2144,7 +2145,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const cohortDir = path.join(process.cwd(), 'data', 'cohorts', ods as string, cohort as string);
       
       // Check if directory exists
-      if (!fs.existsSync(cohortDir)) {
+      if (!fsSync.existsSync(cohortDir)) {
         return res.json({ files: [] });
       }
 
