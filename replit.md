@@ -23,6 +23,7 @@ QuantisIQ is a digital health transformation platform featuring a premium market
 
 ### Backend (Express + TypeScript)
 - **API**: Express.js with TypeScript.
+- **Module System**: Pure ESM (no CommonJS requires). All imports are top-level ESM: multer, csv-parse/sync, fs promises/sync split.
 - **Endpoints**: Contact form, comprehensive authentication (register, login, logout, user session, password reset, email verification), protected endpoints for platform data (programmes, hazards, vendors, sites) with multi-tenancy and RBAC.
 - **Data Modeling**: Organizations, Sites, Users, Auth Tokens, Programmes, Governance (Hazards, CSRMs, Safety Files, DPIAs, DTAC), Deep Dive, Content.
 - **Security**: Session-based auth (HttpOnly cookies), bcrypt (cost 12), rate limiting, account lockout, email verification, password reset, 2FA/TOTP.
