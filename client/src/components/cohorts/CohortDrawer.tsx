@@ -111,9 +111,11 @@ export function CohortDrawer({ cohort, ods, open, onClose }: CohortDrawerProps) 
         title: "Data deleted",
         description: `Successfully deleted cohort data for ${month}`,
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/cohorts/raw-files', cohort.id, ods] });
+      // Invalidate all relevant caches
       queryClient.invalidateQueries({ queryKey: ['/api/cohorts/summary', ods] });
+      queryClient.invalidateQueries({ queryKey: ['/api/cohorts', cohort.id, 'breakdown', ods] });
       queryClient.invalidateQueries({ queryKey: ['/api/cohorts', cohort.id, 'trend', ods] });
+      queryClient.invalidateQueries({ queryKey: ['/api/cohorts/raw-files', cohort.id, ods] });
     },
     onError: (error: Error) => {
       toast({
