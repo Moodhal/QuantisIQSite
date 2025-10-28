@@ -13,11 +13,18 @@ import crypto from "crypto";
 import fetch from "node-fetch";
 import { db } from "./db";
 import { eq, and, desc, sql as sqlDrizzle } from "drizzle-orm";
-import fs from "fs";
+import { promises as fs } from "fs";
 import path from "path";
+import multer from "multer";
 
 const JWT_SECRET = process.env.JWT_SECRET || "quantisiq-dev-secret-key-change-in-production";
 const IS_DEV = process.env.APP_ENV !== "prod" && process.env.NODE_ENV !== "production";
+
+// Multer upload middleware for file uploads
+const upload = multer({ 
+  storage: multer.memoryStorage(), 
+  limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Helper function to generate secure token
@@ -848,7 +855,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const csvPath = path.resolve(import.meta.dirname, '..', 'data', 'gpar-aug-2025.csv');
 
       // Read CSV file
-      const csvContent = await fs.promises.readFile(csvPath, 'utf-8');
+      const csvContent = await fs.readFile(csvPath, 'utf-8');
       const lines = csvContent.split('\n');
       const headers = lines[0].split(',');
 
@@ -952,10 +959,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================================================
   // CSV UPLOAD ENDPOINTS FOR POPULATION & COHORT DATA
   // ============================================================================
-
-  const multer = (await import('multer')).default;
-  const { parse: parseCsv } = await import('csv-parse/sync');
-  const upload = multer({ storage: multer.memoryStorage() });
 
   // Column schemas for validation
   const columnSchemas: Record<string, string[]> = {
@@ -1842,9 +1845,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Persist raw file to /data/cohorts/<ODS>/<cohort>/<YYYY-MM>/
       const uploadDir = path.join(process.cwd(), 'data', 'cohorts', ods as string, cohort as string, month);
-      await fs.promises.mkdir(uploadDir, { recursive: true });
+      await fs.mkdir(uploadDir, { recursive: true });
       const filePath = path.join(uploadDir, req.file.originalname);
-      await fs.promises.writeFile(filePath, req.file.buffer);
+      await fs.writeFile(filePath, req.file.buffer);
 
       // Delete existing facts for this cohort/ods/month to allow reimport
       await db.delete(cohortFacts)
@@ -2146,19 +2149,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Read all month directories
-      const months = await fs.promises.readdir(cohortDir);
+      const months = await fs.readdir(cohortDir);
       const files: any[] = [];
 
       for (const month of months) {
         const monthDir = path.join(cohortDir, month);
-        const stat = await fs.promises.stat(monthDir);
+        const stat = await fs.stat(monthDir);
         
         if (stat.isDirectory()) {
-          const monthFiles = await fs.promises.readdir(monthDir);
+          const monthFiles = await fs.readdir(monthDir);
           
           for (const filename of monthFiles) {
             const filePath = path.join(monthDir, filename);
-            const fileStat = await fs.promises.stat(filePath);
+            const fileStat = await fs.stat(filePath);
             
             files.push({
               month,

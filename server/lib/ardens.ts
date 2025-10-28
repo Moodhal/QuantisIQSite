@@ -1,4 +1,5 @@
 import type { InsertCohortFact } from "@shared/schema";
+import { parse } from 'csv-parse/sync';
 
 /**
  * Detect month from CSV text by finding various header variants and parsing the date
@@ -181,9 +182,6 @@ interface ParsedSection {
  * @returns Array of parsed sections
  */
 export function parseArdensSections(text: string): ParsedSection[] {
-  // Use dynamic import for csv-parse (already available in the project)
-  const { parse } = require('csv-parse/sync');
-  
   try {
     // Parse CSV with proper quote handling
     const records = parse(text, {

@@ -1,0 +1,92 @@
+Goal
+Fix cohort CSV upload: remove CommonJS `require(...)` usage in server code (ESM only), wire multer with ESM imports, add robust error handling, and confirm routes are after authMiddleware.
+
+Tasks
+
+A) Search & replace CommonJS requires in server
+- Grep for `require(` in:
+  • server/routes.ts
+  • server/lib/**/*.ts
+- Replace with ESM imports. Concretely:
+  - `const multer = require('multer')` → `import multer from 'multer'`
+  - `const path = require('path')` → `import path from 'path'`
+  - `const fs = require('fs')` or `fs = require('fs').promises` → `import { promises as fs } from 'fs'`
+  - Remove any other `require(...)` and convert to `import ... from ...`
+
+B) Ensure upload middleware is ESM-friendly and defined once
+- Near top of routes (after other imports):
+    import multer from 'multer'
+    import path from 'path'
+    import { promises as fs } from 'fs'
+    import { detectMonthFromText, detectMonthFromFilename, parseArdensSections, mapToFacts } from './lib/ardens'
+    const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } })
+- Verify app.use(authMiddleware) (or equivalent) is defined BEFORE the cohort routes.
+
+C) Rewrite POST /api/cohorts/upload handler with try/catch
+- Signature: POST /api/cohorts/upload?cohort=<name>&ods=<code>
+- Middleware: `upload.single('file')`
+- Implementation (TypeScript, ESM):
+
+    app.post('/api/cohorts/upload', authMiddleware, upload.single('file'), async (req, res) => {
+      try {
+        const cohort = String(req.query.cohort || '').trim()
+        const ods = String(req.query.ods || '').trim()
+        if (!cohort) return res.status(400).json({ message: 'Missing cohort' })
+        if (!ods) return res.status(400).json({ message: 'Missing ods' })
+        if (!req.file) return res.status(400).json({ message: 'No file provided' })
+
+        const originalname = req.file.originalname
+        const text = req.file.buffer.toString('utf-8')
+
+        const bodyMonth = (req.body?.month || '').toString().trim()
+        const inferred = bodyMonth || detectMonthFromText(text) || detectMonthFromFilename(originalname)
+        if (!inferred) {
+          return res.status(422).json({ code: 'MONTH_REQUIRED', message: 'Please select a month (YYYY-MM).' })
+        }
+
+        // Persist raw file
+        const dir = path.join(process.cwd(), 'data', 'cohorts', ods, cohort, inferred)
+        await fs.mkdir(dir, { recursive: true })
+        await fs.writeFile(path.join(dir, originalname), req.file.buffer)
+
+        // Parse → facts
+        const sections = parseArdensSections(text)
+        const facts = mapToFacts({ cohort, ods, month: inferred, sections, filename: originalname, orgId: req.user.orgId })
+
+        // Upsert facts (delete existing month/cohort rows then bulk insert)
+        await db.cohortFacts.deleteMany({ orgId: req.user.orgId, ods, month: inferred, cohort })
+        if (facts.length) {
+          await db.cohortFacts.createMany({ data: facts })
+        }
+
+        return res.json({ inserted: facts.length, inferredMonth: inferred })
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Upload failed'
+        console.error('Cohort upload error:', err)
+        return res.status(500).json({ message: msg })
+      }
+    })
+
+- Ensure the other cohort routes (summary, breakdown, trend, raw-files) use ESM imports only.
+
+D) Client: make sure UploadCsv.tsx does NOT import server modules with `require`
+- If UploadCsv.tsx is attempting `require('server/lib/ardens')` or similar, remove it.
+- The client should NOT use Node APIs (`fs`, `path`, `require`). Only call the API.
+- Keep the month field; submit `month` with the form.
+
+E) Verify package
+- Ensure `multer` is in package.json dependencies (not dev only).
+- Build should not emit any `require(...)` in client bundles.
+
+F) Test
+- Restart the app.
+- In the UI, open Discover → Population & Needs → Housebound tile → Data tab.
+- Pick `housebound.csv`, set month `2025-10`, click Upload.
+- Expect success toast and tile KPI to refresh.
+- Repeat for a second cohort (e.g., LD.csv) to confirm.
+
+Deliverables
+- Updated server/routes.ts with ESM imports and robust handler.
+- No remaining `require(` in server code.
+- Client UploadCsv.tsx free of Node/require usage.
+- Clear 4xx/5xx error messages surfaced in UI.
