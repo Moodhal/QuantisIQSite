@@ -1,0 +1,110 @@
+Goal
+Correct cohort totals (stop summing ‘negative’ rows), make delete truly remove raw files + facts, and add the Age Pyramid card on Practice Profile. Ensure tiles refresh instantly and show per-1000 when list size (denominator) exists.
+
+A) Summary logic: use explicit total or “positive” synonyms
+Files: server/lib/ardens.ts, server/routes.ts
+
+1) In server/lib/ardens.ts add:
+
+export const POSITIVE_SYNONYMS: Record<string,string[]> = {
+  housebound: ['housebound','requires home visit','home visit required','homebound'],
+  eol: ['end of life','eol','palliative','on eol register'],
+  care_home: ['care home','care-home resident','residential home','nursing home'],
+  ld: ['learning disability','ld register','ld'],
+  veterans: ['veteran','veterans','armed forces veterans'],
+  language_not_english: ['main language not english','primary language not english','not english'],
+  wheelchair: ['wheelchair users','wheelchair user','wheelchair dependent','wheelchair'],
+  homeless: ['homeless','unstably housed','no fixed abode','nfa'],
+  asylum_refugee: ['asylum','asylum seeker','refugee','asylum/refugee']
+}
+
+export function pickPositiveCount(cohort: string, facts: {dimension:string,category:string,count:number}[]) {
+  // 1) If we have an explicit total row, use it.
+  const total = facts.find(f => f.dimension === 'status' && f.category === 'total')
+  if (total) return total.count
+
+  // 2) Else, sum only rows that match the "positive" category synonyms (status dim only).
+  const syns = (POSITIVE_SYNONYMS[cohort] || []).map(s => s.toLowerCase())
+  if (syns.length) {
+    return facts
+      .filter(f => f.dimension === 'status' && syns.some(s => f.category.includes(s)))
+      .reduce((a,b) => a + b.count, 0)
+  }
+
+  // 3) Fallback: if no mapping, sum all facts (legacy behaviour).
+  return facts.reduce((a,b) => a + b.count, 0)
+}
+
+2) In mapToFacts(...) (already exists):
+   - Keep writing a 'status,total' row if we can detect it.
+   - Keep writing per-status rows (housebound / not housebound etc.)
+   - Ensure we never add a fact for "population count" (already handled).
+
+3) In GET /api/cohorts/summary (server/routes.ts):
+   - For each cohort:
+       • Pull all facts for latest month (if ?month missing, select max month for that ODS+cohort).
+       • Compute `count = pickPositiveCount(cohort, cohortFacts)`.
+       • `denominator = max non-null denominator from cohortFacts` (or from sites.listSize if cohortFacts don’t have one).
+       • `per1000 = denominator ? Math.round((count/denominator)*1000) : null`.
+       • Return `hasData = count > 0`.
+   - Do NOT sum ‘not housebound’ etc.
+
+B) Delete month: remove facts + raw file, then return updated history
+Files: server/routes.ts (DELETE /api/cohorts/facts)
+
+- After deleting facts, also `fs.rm(dir, { recursive:true, force:true })` for `/data/cohorts/<ods>/<cohort>/<month>`.
+- Recompute and return `{ ok:true, history:[...] }` so the client can refresh the file list.
+- Client side (Upload/Data tab): on success, invalidate:
+    ['/api/cohorts/summary', ods],
+    ['/api/cohorts/${cohort}/breakdown', ods],
+    ['/api/cohorts/${cohort}/trend', ods],
+    ['/api/cohorts/raw-files', ods, cohort]
+
+C) Tile refresh + per-1000 label
+Files: client/src/pages/discover/population-needs.tsx and any query hooks used
+
+- After a successful upload and after delete, explicitly invalidate the summary query key for the active ODS.
+- Tile shows:
+   • big number = summary.count
+   • sublabel: if denominator present → “per 1,000: <per1000>”; else show “No list size”.
+   • remove “Needs upload” badge when `hasData===true`.
+
+D) Age Pyramid on Practice Profile
+Files: client/src/pages/discover/practice-profile.tsx,
+       client/src/components/charts/AgePyramid.tsx,
+       server/routes.ts (reuse POST /api/cohorts/upload with cohort='age_bands')
+
+1) UI card “Population Structure (Age Bands)”:
+   - Month picker (default latest month with age_bands data).
+   - Upload CSV (uses existing upload route with `cohort=age_bands`).
+   - Chart: true population pyramid if sex is present:
+       • Expect flexible headers:
+         - Either columns: "Age Band, Male, Female" (preferred),
+         - Or single "Age Band, Count" (then render single-sided).
+       • Client fetches `GET /api/cohorts/age_bands/breakdown?ods=...&month=...`
+         and groups by dimension='age_band'. If sex present from facts, build two series.
+
+2) Parser (server/lib/ardens.ts):
+   - In mapToFacts for 'age_bands', accept:
+       • Section header containing 'age' → for each row:
+         - If label contains 'male' or 'female' tokens, split accordingly; else store as generic.
+         - Add fact(s): dimension='age_band' category='<band>' (+ optionally a second dimension via encoding e.g., category 'male:65-74' or by writing two rows with categories 'male|65-74' and 'female|65-74'). Simpler: write two rows with categories 'male|65-74' and 'female|65-74'. The breakdown endpoint will split on '|'.
+   - Breakdown endpoint: when cohort='age_bands', if categories contain '|', split to build Male/Female series.
+
+E) Small polish
+- Left-nav label alignment: ensure “Access & Triage Analytics” uses same left alignment (remove any `text-center` class on that item).
+
+F) QA
+1) Housebound:
+   - Delete month Oct-2025 for Housebound (Data tab → delete).
+   - Re-upload housebound.csv with month 2025-10.
+   - Expect tile to show the true Housebound total (NOT 104,068), per-1000 if denominator present.
+2) Veterans:
+   - Verify tile shows 256 and per-1000 (if denominator present).
+3) Try EoL, LD, Care Home:
+   - Totals should NOT equal population; tiles should update immediately after upload.
+4) Delete test month again; tile should clear and file history should also clear that row.
+5) Practice Profile:
+   - Upload “age bands.csv” on the Age Pyramid card; if your file has just two columns (Age Band, Count), render single-sided; if Male/Female present, render a symmetric pyramid.
+
+Please implement all of the above with robust error messages and no placeholders.
