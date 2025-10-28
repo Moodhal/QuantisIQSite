@@ -9,22 +9,25 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Users, TrendingUp, AlertCircle, Activity, Plus, Upload, Download, Grid3x3, TableIcon, UserCircle, Briefcase, Award, XCircle, CheckCircle } from "lucide-react";
+import { Users, TrendingUp, AlertCircle, Activity, Plus, CheckCircle, XCircle, Shield } from "lucide-react";
 import { useState, useEffect } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Legend } from "recharts";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { AddStaffDialog } from "@/components/app/AddStaffDialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 
 export default function PeopleRolesPage() {
   const [, setLocation] = useLocation();
   const { activeSite } = useActiveSite();
   const [selectedMonth, setSelectedMonth] = useState<string | undefined>();
   const [activeTab, setActiveTab] = useState("analytics");
-  const [viewMode, setViewMode] = useState<'table' | 'matrix'>('table');
-  const [selectedMember, setSelectedMember] = useState<any>(null);
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [matrixTab, setMatrixTab] = useState<'capabilities' | 'dispositions'>('capabilities');
+  const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
+  const { toast } = useToast();
 
   const { data: user, isLoading: userLoading } = useQuery<{ user: any }>({
     queryKey: ['/api/auth/me'],
@@ -36,52 +39,21 @@ export default function PeopleRolesPage() {
     queryFn: () => fetch('/api/admin/ingest/manifest', { credentials: 'include' }).then(r => r.json()),
   });
 
-  // Extract available workforce months from manifest
   const availableMonths = manifest?.files
     ?.filter((f: any) => f.canonicalPath?.includes('workforce'))
     ?.map((f: any) => f.canonicalPath?.match(/(\d{4}-\d{2})/)?.[1])
     ?.filter((m: string | undefined): m is string => !!m)
-    ?.filter((m: string, i: number, arr: string[]) => arr.indexOf(m) === i) // unique
+    ?.filter((m: string, i: number, arr: string[]) => arr.indexOf(m) === i)
     ?.sort()
     ?.reverse() || [];
 
-  // Staff Matrix queries
-  const { data: staffMembers, isLoading: staffLoading } = useQuery({
-    queryKey: ['/api/staff/members', activeSite?.odsCode],
-    queryFn: async () => {
-      const url = activeSite?.odsCode 
-        ? `/api/staff/members?ods=${activeSite.odsCode}`
-        : '/api/staff/members';
-      return fetch(url, { credentials: 'include' }).then(r => r.json());
-    },
-    enabled: !!activeSite && activeTab === 'staff',
-  });
-
-  const { data: catalog } = useQuery({
-    queryKey: ['/api/staff/catalog'],
-    queryFn: () => fetch('/api/staff/catalog', { credentials: 'include' }).then(r => r.json()),
-    enabled: activeTab === 'staff',
-  });
-
-  const { data: matrix } = useQuery({
-    queryKey: ['/api/staff/matrix', activeSite?.odsCode],
-    queryFn: async () => {
-      const url = activeSite?.odsCode
-        ? `/api/staff/matrix?ods=${activeSite.odsCode}`
-        : '/api/staff/matrix';
-      return fetch(url, { credentials: 'include' }).then(r => r.json());
-    },
-    enabled: !!activeSite && activeTab === 'staff' && viewMode === 'matrix',
-  });
-
-  // Auto-select latest month if not already selected (in useEffect to avoid render-time setState)
   useEffect(() => {
     if (!selectedMonth && availableMonths.length > 0) {
-      // Keep selectedMonth as undefined to use "latest"
+      // Keep undefined to use "latest"
     }
   }, [selectedMonth, availableMonths.length]);
 
-  // Fetch workforce detailed data (for list size)
+  // Workforce data queries
   const { data: workforceDetailed, isError: detailedError } = useQuery({
     queryKey: ['/api/workforce', activeSite?.odsCode, 'detailed', selectedMonth],
     queryFn: async () => {
@@ -89,16 +61,13 @@ export default function PeopleRolesPage() {
         ? `/api/workforce/${activeSite?.odsCode}/detailed?month=${selectedMonth}`
         : `/api/workforce/${activeSite?.odsCode}/detailed`;
       const response = await fetch(url, { credentials: 'include' });
-      if (!response.ok) {
-        throw new Error('Workforce detailed data not found');
-      }
+      if (!response.ok) throw new Error('Workforce detailed data not found');
       return response.json();
     },
     enabled: !!activeSite?.odsCode,
     retry: 1,
   });
 
-  // Fetch workforce high-level data (for FTE by group and role)
   const { data: workforceHigh, isLoading: highLoading, isError: highError } = useQuery({
     queryKey: ['/api/workforce', activeSite?.odsCode, 'high', selectedMonth],
     queryFn: async () => {
@@ -106,16 +75,13 @@ export default function PeopleRolesPage() {
         ? `/api/workforce/${activeSite?.odsCode}/high?month=${selectedMonth}`
         : `/api/workforce/${activeSite?.odsCode}/high`;
       const response = await fetch(url, { credentials: 'include' });
-      if (!response.ok) {
-        throw new Error('Workforce data not found');
-      }
+      if (!response.ok) throw new Error('Workforce data not found');
       return response.json();
     },
     enabled: !!activeSite?.odsCode,
     retry: 1,
   });
 
-  // Fetch workforce individual data (for demographics)
   const { data: workforceIndividual, isError: individualError } = useQuery({
     queryKey: ['/api/workforce', activeSite?.odsCode, 'individual', selectedMonth],
     queryFn: async () => {
@@ -123,13 +89,49 @@ export default function PeopleRolesPage() {
         ? `/api/workforce/${activeSite?.odsCode}/individual?month=${selectedMonth}`
         : `/api/workforce/${activeSite?.odsCode}/individual`;
       const response = await fetch(url, { credentials: 'include' });
-      if (!response.ok) {
-        throw new Error('Workforce individual data not found');
-      }
+      if (!response.ok) throw new Error('Workforce individual data not found');
       return response.json();
     },
     enabled: !!activeSite?.odsCode,
     retry: 1,
+  });
+
+  // New catalog queries
+  const { data: staffData } = useQuery({
+    queryKey: ['/api/staff'],
+    enabled: activeTab === 'matrix',
+  });
+
+  const { data: capabilitiesData } = useQuery({
+    queryKey: ['/api/catalog/capabilities'],
+    enabled: activeTab === 'matrix',
+  });
+
+  const { data: dispositionsData } = useQuery({
+    queryKey: ['/api/catalog/dispositions'],
+    enabled: activeTab === 'matrix' && matrixTab === 'dispositions',
+  });
+
+  const { data: coverageData } = useQuery({
+    queryKey: ['/api/coverage/dispositions'],
+    enabled: activeTab === 'matrix' && matrixTab === 'dispositions',
+  });
+
+  const setCapabilityMutation = useMutation({
+    mutationFn: async ({ staffId, capabilityId, level, authorised }: any) => {
+      return apiRequest('POST', `/api/staff/${staffId}/capabilities`, {
+        capabilityId,
+        level,
+        authorised,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/staff'] });
+      toast({ title: "Capability updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update capability", variant: "destructive" });
+    },
   });
 
   const handleLogout = async () => {
@@ -137,10 +139,7 @@ export default function PeopleRolesPage() {
     setLocation('/login');
   };
 
-  if (userLoading) {
-    return null;
-  }
-
+  if (userLoading) return null;
   if (!user?.user) {
     setLocation('/login');
     return null;
@@ -167,12 +166,10 @@ export default function PeopleRolesPage() {
   const byRole = workforceHigh?.byRole || [];
   const demographics = workforceIndividual?.demographics || {};
 
-  // Calculate per-1000 metrics for key staff groups
   const calculatePer1000 = (fte: number) => {
     return listSize > 0 ? ((fte / listSize) * 1000).toFixed(2) : '0.00';
   };
 
-  // Find FTE for key groups
   const getGroupFTE = (groupName: string) => {
     const group = byGroup.find((g: any) => g.group?.toLowerCase().includes(groupName.toLowerCase()));
     return group?.fte || 0;
@@ -183,7 +180,6 @@ export default function PeopleRolesPage() {
   const dpcFTE = getGroupFTE('direct patient care');
   const adminFTE = getGroupFTE('admin');
 
-  // Prepare chart data
   const chartData = byGroup
     .filter((g: any) => g.fte > 0)
     .map((g: any) => ({
@@ -192,7 +188,12 @@ export default function PeopleRolesPage() {
       per1000: parseFloat(calculatePer1000(g.fte))
     }))
     .sort((a: any, b: any) => b.fte - a.fte)
-    .slice(0, 8); // Top 8 groups
+    .slice(0, 8);
+
+  const staff = (staffData || []) as any[];
+  const capabilities = (capabilitiesData || []) as any[];
+  const dispositions = (dispositionsData || []) as any[];
+  const coverage = (coverageData || []) as any[];
 
   return (
     <AppShell user={user.user} onLogout={handleLogout}>
@@ -208,7 +209,7 @@ export default function PeopleRolesPage() {
           <div className="flex items-center justify-between mt-2 mb-2">
             <div>
               <h1 className="text-2xl font-semibold">People & Roles</h1>
-              <p className="text-muted-foreground">Workforce capacity, composition, and staff matrix</p>
+              <p className="text-muted-foreground">Workforce capacity, composition, and capabilities matrix</p>
             </div>
             {activeTab === "analytics" && (
               <Select 
@@ -240,14 +241,14 @@ export default function PeopleRolesPage() {
               <TrendingUp className="h-4 w-4 mr-2" />
               Analytics
             </TabsTrigger>
-            <TabsTrigger value="staff" data-testid="tab-staff-matrix">
-              <Users className="h-4 w-4 mr-2" />
-              Staff Matrix
+            <TabsTrigger value="matrix" data-testid="tab-matrix">
+              <Shield className="h-4 w-4 mr-2" />
+              Capabilities Matrix
             </TabsTrigger>
           </TabsList>
 
+          {/* Analytics Tab */}
           <TabsContent value="analytics" className="space-y-6">
-            {/* Active Site Banner or Error State */}
             {(detailedError || highError || individualError) ? (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
@@ -255,7 +256,6 @@ export default function PeopleRolesPage() {
                   <div className="font-semibold">Workforce data not available</div>
                   <div className="text-sm mt-1">
                     No workforce data found for {activeSite.name} ({activeSite.odsCode}) in {selectedMonth || 'the latest dataset'}.
-                    Try selecting a different month or re-scan datasets from the Integrations page.
                   </div>
                 </AlertDescription>
               </Alert>
@@ -271,425 +271,378 @@ export default function PeopleRolesPage() {
               </Alert>
             )}
 
-            {/* Per-1000 FTE Tiles */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card data-testid="card-fte-gp">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">GPs</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="text-gp-per1000">
-                {calculatePer1000(gpFTE)}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                per 1,000 patients ({gpFTE.toFixed(2)} FTE)
-              </p>
-            </CardContent>
-          </Card>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card data-testid="card-fte-gp">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">GPs</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold" data-testid="text-gp-per1000">
+                    {calculatePer1000(gpFTE)}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    per 1,000 patients ({gpFTE.toFixed(2)} FTE)
+                  </p>
+                </CardContent>
+              </Card>
 
-          <Card data-testid="card-fte-nurse">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Nurses</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="text-nurse-per1000">
-                {calculatePer1000(nurseFTE)}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                per 1,000 patients ({nurseFTE.toFixed(2)} FTE)
-              </p>
-            </CardContent>
-          </Card>
+              <Card data-testid="card-fte-nurse">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Nurses</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold" data-testid="text-nurse-per1000">
+                    {calculatePer1000(nurseFTE)}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    per 1,000 patients ({nurseFTE.toFixed(2)} FTE)
+                  </p>
+                </CardContent>
+              </Card>
 
-          <Card data-testid="card-fte-dpc">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Direct Patient Care</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="text-dpc-per1000">
-                {calculatePer1000(dpcFTE)}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                per 1,000 patients ({dpcFTE.toFixed(2)} FTE)
-              </p>
-            </CardContent>
-          </Card>
+              <Card data-testid="card-fte-dpc">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Direct Patient Care</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold" data-testid="text-dpc-per1000">
+                    {calculatePer1000(dpcFTE)}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    per 1,000 patients ({dpcFTE.toFixed(2)} FTE)
+                  </p>
+                </CardContent>
+              </Card>
 
-          <Card data-testid="card-fte-admin">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Admin/Non-Clinical</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold" data-testid="text-admin-per1000">
-                {calculatePer1000(adminFTE)}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                per 1,000 patients ({adminFTE.toFixed(2)} FTE)
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* FTE by Staff Group - Bar Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-[#3E4DE5]" />
-              Workforce by Staff Group
-            </CardTitle>
-            <CardDescription>
-              Full-Time Equivalent (FTE) distribution across staff groups
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {highLoading ? (
-              <div className="h-80 flex items-center justify-center text-muted-foreground">
-                Loading chart data...
-              </div>
-            ) : highError ? (
-              <div className="h-80 flex flex-col items-center justify-center text-muted-foreground">
-                <AlertCircle className="h-12 w-12 mb-4 text-amber-600" />
-                <p>No workforce data available for {selectedMonth || 'the selected month'}</p>
-                <p className="text-sm mt-2">Try selecting a different month or re-scan datasets</p>
-              </div>
-            ) : chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={400}>
-                <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis 
-                    dataKey="group" 
-                    angle={-45} 
-                    textAnchor="end" 
-                    height={120}
-                    tick={{ fontSize: 12 }}
-                  />
-                  <YAxis />
-                  <RechartsTooltip />
-                  <Legend />
-                  <Bar dataKey="fte" fill="#3E4DE5" name="FTE" />
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-80 flex items-center justify-center text-muted-foreground">
-                No workforce data available for this period
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* FTE by Role - Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-[#00C6C6]" />
-              Detailed Workforce by Role
-            </CardTitle>
-            <CardDescription>
-              Breakdown of all roles within staff groups
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {byRole.length > 0 ? (
-              <div className="overflow-auto max-h-96">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-background border-b">
-                    <tr>
-                      <th className="text-left p-2">Staff Group</th>
-                      <th className="text-left p-2">Role</th>
-                      <th className="text-right p-2">FTE</th>
-                      <th className="text-right p-2">Per 1,000</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {byRole
-                      .sort((a: any, b: any) => b.fte - a.fte)
-                      .map((r: any, idx: number) => (
-                        <tr key={idx} className="border-b hover-elevate" data-testid={`row-role-${idx}`}>
-                          <td className="p-2 text-muted-foreground">{r.staffGroup}</td>
-                          <td className="p-2 font-medium">{r.role}</td>
-                          <td className="p-2 text-right" data-testid={`text-fte-${idx}`}>
-                            {r.fte.toFixed(2)}
-                          </td>
-                          <td className="p-2 text-right text-muted-foreground">
-                            {calculatePer1000(r.fte)}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-center text-muted-foreground py-8">
-                No role data available
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Demographics Cards */}
-        {Object.keys(demographics).length > 0 && (
-          <div>
-            <h2 className="text-lg font-semibold mb-4">National Workforce Demographics</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Object.entries(demographics).slice(0, 6).map(([group, stats]: [string, any]) => (
-                <Card key={group} data-testid={`card-demographics-${group.replace(/\s+/g, '-').toLowerCase()}`}>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium">{group}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-sm text-muted-foreground">Female</span>
-                      <span className="text-sm font-medium">{stats.femalePct}%</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-sm text-muted-foreground">Age 60+</span>
-                      <span className="text-sm font-medium">{stats.fte60plusPct}%</span>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+              <Card data-testid="card-fte-admin">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">Admin/Non-Clinical</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold" data-testid="text-admin-per1000">
+                    {calculatePer1000(adminFTE)}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    per 1,000 patients ({adminFTE.toFixed(2)} FTE)
+                  </p>
+                </CardContent>
+              </Card>
             </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              Note: Demographics are national-level averages, not practice-specific
-            </p>
-          </div>
-        )}
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-[#3E4DE5]" />
+                  Workforce by Staff Group
+                </CardTitle>
+                <CardDescription>
+                  Full-Time Equivalent (FTE) distribution across staff groups
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {highLoading ? (
+                  <div className="h-80 flex items-center justify-center text-muted-foreground">
+                    Loading chart data...
+                  </div>
+                ) : highError ? (
+                  <div className="h-80 flex flex-col items-center justify-center text-muted-foreground">
+                    <AlertCircle className="h-12 w-12 mb-4 text-amber-600" />
+                    <p>No workforce data available</p>
+                  </div>
+                ) : chartData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={400}>
+                    <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 80 }}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis 
+                        dataKey="group" 
+                        angle={-45} 
+                        textAnchor="end" 
+                        height={120}
+                        tick={{ fontSize: 12 }}
+                      />
+                      <YAxis />
+                      <RechartsTooltip />
+                      <Legend />
+                      <Bar dataKey="fte" fill="#3E4DE5" name="FTE" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-80 flex items-center justify-center text-muted-foreground">
+                    No workforce data available
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-[#00C6C6]" />
+                  Detailed Workforce by Role
+                </CardTitle>
+                <CardDescription>
+                  Breakdown of all roles within staff groups
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {byRole.length > 0 ? (
+                  <div className="overflow-auto max-h-96">
+                    <table className="w-full text-sm">
+                      <thead className="sticky top-0 bg-background border-b">
+                        <tr>
+                          <th className="text-left p-2">Staff Group</th>
+                          <th className="text-left p-2">Role</th>
+                          <th className="text-right p-2">FTE</th>
+                          <th className="text-right p-2">Per 1,000</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {byRole
+                          .sort((a: any, b: any) => b.fte - a.fte)
+                          .map((r: any, idx: number) => (
+                            <tr key={idx} className="border-b hover-elevate" data-testid={`row-role-${idx}`}>
+                              <td className="p-2 text-muted-foreground">{r.staffGroup}</td>
+                              <td className="p-2 font-medium">{r.role}</td>
+                              <td className="p-2 text-right" data-testid={`text-fte-${idx}`}>
+                                {r.fte.toFixed(2)}
+                              </td>
+                              <td className="p-2 text-right text-muted-foreground">
+                                {calculatePer1000(r.fte)}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="text-center text-muted-foreground py-8">
+                    No role data available
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {Object.keys(demographics).length > 0 && (
+              <div>
+                <h2 className="text-lg font-semibold mb-4">National Workforce Demographics</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {Object.entries(demographics).slice(0, 6).map(([group, stats]: [string, any]) => (
+                    <Card key={group} data-testid={`card-demographics-${group.replace(/\s+/g, '-').toLowerCase()}`}>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-medium">{group}</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div className="flex justify-between">
+                          <span className="text-sm text-muted-foreground">Female</span>
+                          <span className="text-sm font-medium">{stats.femalePct}%</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-sm text-muted-foreground">Age 60+</span>
+                          <span className="text-sm font-medium">{stats.fte60plusPct}%</span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Note: Demographics are national-level averages, not practice-specific
+                </p>
+              </div>
+            )}
           </TabsContent>
 
-          <TabsContent value="staff" className="space-y-6">
-            {/* Action Bar */}
+          {/* Capabilities Matrix Tab */}
+          <TabsContent value="matrix" className="space-y-6">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Button 
-                  variant={viewMode === 'table' ? 'default' : 'outline'} 
-                  size="sm"
-                  onClick={() => setViewMode('table')}
-                  data-testid="button-view-table"
-                >
-                  <TableIcon className="h-4 w-4 mr-2" />
-                  List
-                </Button>
-                <Button 
-                  variant={viewMode === 'matrix' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setViewMode('matrix')}
-                  data-testid="button-view-matrix"
-                >
-                  <Grid3x3 className="h-4 w-4 mr-2" />
-                  Matrix
-                </Button>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" data-testid="button-add-staff" onClick={() => setIsAddOpen(true)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Staff
-                </Button>
-                <Button variant="outline" size="sm" data-testid="button-import-csv">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Import CSV
-                </Button>
-                <Button variant="outline" size="sm" data-testid="button-export-csv">
-                  <Download className="h-4 w-4 mr-2" />
-                  Export CSV
-                </Button>
-              </div>
+              <Tabs value={matrixTab} onValueChange={(v) => setMatrixTab(v as any)} className="w-full">
+                <TabsList>
+                  <TabsTrigger value="capabilities" data-testid="tab-capabilities">
+                    Capabilities Matrix
+                  </TabsTrigger>
+                  <TabsTrigger value="dispositions" data-testid="tab-dispositions">
+                    Dispositions Coverage
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+              <Button onClick={() => setIsAddStaffOpen(true)} size="sm" data-testid="button-add-staff">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Staff
+              </Button>
             </div>
 
-            {viewMode === 'table' ? (
-              /* List View */
-              staffLoading ? (
-                <Card data-testid="card-staff-loading">
-                  <CardContent className="p-8 text-center text-muted-foreground">
-                    Loading staff members...
-                  </CardContent>
-                </Card>
-              ) : !staffMembers || staffMembers.length === 0 ? (
-                <Card data-testid="card-staff-empty">
-                  <CardContent className="p-8 text-center">
-                    <Users className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                    <h3 className="font-semibold mb-2">No staff members yet</h3>
-                    <p className="text-sm text-muted-foreground mb-4">
-                      Add staff members to track skills, responsibilities, and coverage
-                    </p>
-                    <Button onClick={() => setIsAddOpen(true)} data-testid="button-add-first-staff">
-                      <Plus className="h-4 w-4 mr-2" />
-                      Add First Staff Member
-                    </Button>
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card data-testid="card-staff-list">
-                  <CardHeader>
-                    <CardTitle>Staff Members</CardTitle>
-                    <CardDescription>
-                      {staffMembers.length} staff members · {activeSite?.name}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Table data-testid="table-staff-members">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Name</TableHead>
-                          <TableHead>Role Group</TableHead>
-                          <TableHead>Job Title</TableHead>
-                          <TableHead className="text-right">FTE</TableHead>
-                          <TableHead className="text-right">Skills</TableHead>
-                          <TableHead className="text-right">Responsibilities</TableHead>
-                          <TableHead></TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {staffMembers.map((member: any) => (
-                          <TableRow key={member.id} data-testid={`row-staff-${member.id}`}>
-                            <TableCell className="font-medium">{member.fullName}</TableCell>
-                            <TableCell>
-                              <Badge variant="outline">{member.roleGroup}</Badge>
-                            </TableCell>
-                            <TableCell className="text-muted-foreground">{member.jobTitle || '—'}</TableCell>
-                            <TableCell className="text-right">{member.fte || '—'}</TableCell>
-                            <TableCell className="text-right text-muted-foreground">—</TableCell>
-                            <TableCell className="text-right text-muted-foreground">—</TableCell>
-                            <TableCell className="text-right">
-                              <Button 
-                                variant="ghost" 
-                                size="sm"
-                                onClick={() => setSelectedMember(member)}
-                                data-testid={`button-view-${member.id}`}
-                              >
-                                View
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              )
-            ) : (
-              /* Matrix View */
-              <Card data-testid="card-matrix-view">
+            {matrixTab === 'capabilities' ? (
+              <Card data-testid="card-capabilities-matrix">
                 <CardHeader>
-                  <CardTitle>Skills & Responsibilities Matrix</CardTitle>
+                  <CardTitle>Capabilities Matrix</CardTitle>
                   <CardDescription>
-                    Comprehensive view of staff capabilities and role ownership
+                    {staff.length} staff members · {capabilities.length} capabilities
                   </CardDescription>
                 </CardHeader>
-                <CardContent data-testid="matrix-content">
-                  {!matrix ? (
+                <CardContent>
+                  {staff.length === 0 ? (
                     <div className="p-8 text-center text-muted-foreground">
-                      Loading matrix...
-                    </div>
-                  ) : matrix.rows?.length === 0 ? (
-                    <div className="p-8 text-center text-muted-foreground">
-                      No staff data available for matrix view
+                      No staff members yet. Add staff to begin tracking capabilities.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <div className="text-xs text-muted-foreground mb-4">
-                        Matrix view shows skills proficiency and responsibility ownership across all staff
-                      </div>
-                      <div className="border rounded-md p-4 bg-muted/30">
-                        <p className="text-sm">Matrix grid visualization coming soon</p>
-                        <p className="text-xs text-muted-foreground mt-2">
-                          {matrix.rows?.length} staff members · {matrix.columns?.skills?.length} skills · {matrix.columns?.responsibilities?.length} responsibilities
-                        </p>
+                    <div className="text-sm">
+                      <p className="mb-4 text-muted-foreground">
+                        Capabilities matrix displays staff competency levels (0=None, 1=Training, 2=Competent) and authorization status.
+                        Full interactive matrix view coming soon.
+                      </p>
+                      <div className="border rounded-md p-4">
+                        <div className="space-y-2">
+                          {staff.map((s: any) => (
+                            <div key={s.id} className="flex items-center gap-2 border-b pb-2" data-testid={`staff-${s.id}`}>
+                              <Badge>{s.roleCode}</Badge>
+                              <span className="font-medium">{s.fullName}</span>
+                              <span className="text-xs text-muted-foreground ml-auto">
+                                {s.active ? 'Active' : 'Inactive'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   )}
                 </CardContent>
               </Card>
-            )}
-
-            {/* Coverage & Gaps */}
-            {matrix && viewMode === 'matrix' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Card data-testid="card-coverage-summary">
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <CheckCircle className="h-4 w-4 text-green-600" />
-                      Coverage Summary
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Skills Covered</span>
-                        <span className="font-medium" data-testid="text-skills-covered">
-                          {(matrix.columns?.skills?.length || 0) - (matrix.gaps?.skillsMissing?.length || 0)} / {matrix.columns?.skills?.length || 0}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Responsibilities Owned</span>
-                        <span className="font-medium" data-testid="text-responsibilities-owned">
-                          {(matrix.columns?.responsibilities?.length || 0) - (matrix.gaps?.responsibilitiesUnowned?.length || 0)} / {matrix.columns?.responsibilities?.length || 0}
-                        </span>
-                      </div>
+            ) : (
+              <Card data-testid="card-dispositions-coverage">
+                <CardHeader>
+                  <CardTitle>Dispositions Coverage</CardTitle>
+                  <CardDescription>
+                    {dispositions.length} dispositions · Coverage by active staff
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {coverage.length === 0 ? (
+                    <div className="p-8 text-center text-muted-foreground">
+                      No coverage data available
                     </div>
-                  </CardContent>
-                </Card>
-
-                <Card data-testid="card-gaps-detected">
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <XCircle className="h-4 w-4 text-amber-600" />
-                      Gaps Detected
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent data-testid="gaps-content">
-                    <div className="space-y-3 text-sm">
-                      {matrix.gaps?.skillsMissing?.length > 0 && (
-                        <div>
-                          <div className="font-medium mb-1">Missing Skills ({matrix.gaps.skillsMissing.length})</div>
-                          <div className="flex flex-wrap gap-1">
-                            {matrix.gaps.skillsMissing.slice(0, 5).map((skill: string) => (
-                              <Badge key={skill} variant="destructive" className="text-xs">
-                                {skill}
-                              </Badge>
-                            ))}
-                            {matrix.gaps.skillsMissing.length > 5 && (
-                              <Badge variant="outline" className="text-xs">
-                                +{matrix.gaps.skillsMissing.length - 5} more
-                              </Badge>
-                            )}
+                  ) : (
+                    <div className="space-y-2">
+                      {coverage.map((disp: any) => (
+                        <div 
+                          key={disp.code} 
+                          className="flex items-center gap-3 border rounded-md p-3 hover-elevate"
+                          data-testid={`disposition-${disp.code}`}
+                        >
+                          {disp.covered ? (
+                            <CheckCircle className="h-5 w-5 text-green-600 flex-shrink-0" data-testid={`icon-covered-${disp.code}`} />
+                          ) : (
+                            <XCircle className="h-5 w-5 text-amber-600 flex-shrink-0" data-testid={`icon-uncovered-${disp.code}`} />
+                          )}
+                          <div className="flex-1">
+                            <div className="font-medium">{disp.label}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {disp.covered ? (
+                                <span data-testid={`text-coverage-${disp.code}`}>
+                                  Covered by {disp.coveringStaff.length} staff member{disp.coveringStaff.length !== 1 ? 's' : ''}
+                                </span>
+                              ) : (
+                                <span data-testid={`text-missing-${disp.code}`} className="text-amber-600">
+                                  Missing: {disp.missingCapabilities.join(', ')}
+                                </span>
+                              )}
+                            </div>
                           </div>
+                          <Badge variant={disp.covered ? "default" : "destructive"} className="text-xs">
+                            {disp.code}
+                          </Badge>
                         </div>
-                      )}
-                      {matrix.gaps?.responsibilitiesUnowned?.length > 0 && (
-                        <div>
-                          <div className="font-medium mb-1">Unowned Responsibilities ({matrix.gaps.responsibilitiesUnowned.length})</div>
-                          <div className="flex flex-wrap gap-1">
-                            {matrix.gaps.responsibilitiesUnowned.slice(0, 3).map((resp: string) => (
-                              <Badge key={resp} variant="destructive" className="text-xs">
-                                {resp}
-                              </Badge>
-                            ))}
-                            {matrix.gaps.responsibilitiesUnowned.length > 3 && (
-                              <Badge variant="outline" className="text-xs">
-                                +{matrix.gaps.responsibilitiesUnowned.length - 3} more
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                      {!matrix.gaps?.skillsMissing?.length && !matrix.gaps?.responsibilitiesUnowned?.length && (
-                        <p className="text-muted-foreground">No gaps detected</p>
-                      )}
+                      ))}
                     </div>
-                  </CardContent>
-                </Card>
-              </div>
+                  )}
+                </CardContent>
+              </Card>
             )}
           </TabsContent>
         </Tabs>
       </div>
+
       <AddStaffDialog 
-        isOpen={isAddOpen} 
-        onClose={() => setIsAddOpen(false)} 
-        site={activeSite}
-        queryClient={queryClient}
-        catalog={catalog}
+        open={isAddStaffOpen} 
+        onOpenChange={setIsAddStaffOpen}
       />
     </AppShell>
+  );
+}
+
+// Simple Add Staff Dialog for new catalog system
+function AddStaffDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { toast } = useToast();
+  const [fullName, setFullName] = useState("");
+  const [roleCode, setRoleCode] = useState("");
+
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest('POST', '/api/staff', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/staff'] });
+      toast({ title: "Staff member added" });
+      setFullName("");
+      setRoleCode("");
+      onOpenChange(false);
+    },
+    onError: () => {
+      toast({ title: "Failed to add staff member", variant: "destructive" });
+    },
+  });
+
+  const handleSave = () => {
+    if (!fullName.trim() || !roleCode.trim()) {
+      toast({ title: "Name and role code are required", variant: "destructive" });
+      return;
+    }
+    createMutation.mutate({ fullName, roleCode, tags: [], active: true });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent data-testid="dialog-add-staff">
+        <DialogHeader>
+          <DialogTitle>Add Staff Member</DialogTitle>
+          <DialogDescription>
+            Add a new staff member to track their capabilities
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="fullName">Full Name</Label>
+            <Input
+              id="fullName"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="e.g. Dr. Sarah Johnson"
+              data-testid="input-fullname"
+            />
+          </div>
+          <div>
+            <Label htmlFor="roleCode">Role Code</Label>
+            <Select value={roleCode} onValueChange={setRoleCode}>
+              <SelectTrigger id="roleCode" data-testid="select-role-code">
+                <SelectValue placeholder="Select role" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="GP">GP</SelectItem>
+                <SelectItem value="PN">Practice Nurse</SelectItem>
+                <SelectItem value="HCA">Healthcare Assistant</SelectItem>
+                <SelectItem value="PM">Practice Manager</SelectItem>
+                <SelectItem value="ADMIN">Administrator</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-cancel">
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={createMutation.isPending} data-testid="button-save">
+            {createMutation.isPending ? "Saving..." : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
