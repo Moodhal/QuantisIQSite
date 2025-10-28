@@ -2105,13 +2105,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get last updated timestamp
       const lastUpdated = facts.length > 0 ? facts[0].importedAt : null;
 
-      res.json({ 
-        facts: facts.map(f => ({
+      // Process facts: for age_bands with '|' separator, group by sex
+      const processedFacts = facts.map(f => {
+        // Check if category contains '|' (sex|age_band format)
+        if (cohort === 'age_bands' && f.category.includes('|')) {
+          const [sex, ageBand] = f.category.split('|');
+          return {
+            dimension: f.dimension,
+            category: f.category,
+            count: f.count,
+            sex, // Add sex field for pyramid chart
+            ageBand // Add ageBand field for pyramid chart
+          };
+        }
+        
+        return {
           dimension: f.dimension,
           category: f.category,
           count: f.count,
-        })),
+        };
+      });
+
+      // For age_bands, also provide breakdown by dimension
+      const breakdown: Record<string, any[]> = {};
+      dimensions.forEach(dim => {
+        breakdown[dim] = processedFacts.filter(f => f.dimension === dim);
+      });
+
+      res.json({ 
+        facts: processedFacts,
         dimensions,
+        breakdown,
         lastUpdated,
         month: queryMonth,
         notes: facts.length > 0 ? null : 'No data available for this period'
