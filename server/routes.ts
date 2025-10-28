@@ -2223,6 +2223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // DELETE /api/cohorts/facts?cohort=<name>&ods=<code>&month=<yyyy-mm>
   // Admin-only: Delete facts for a specific month (to allow reimport)
+  // Also deletes raw CSV files and returns updated history
   app.delete("/api/cohorts/facts", authMiddleware, async (req: any, res) => {
     try {
       const { cohort, ods, month } = req.query;
@@ -2237,8 +2238,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: 'Only org admins can delete cohort data' });
       }
 
-      // Delete facts
-      const result = await db.delete(cohortFacts)
+      // Delete facts from database
+      await db.delete(cohortFacts)
         .where(
           and(
             eq(cohortFacts.orgId, user.orgId),
@@ -2248,7 +2249,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
           )
         );
 
-      res.json({ success: true, message: 'Cohort data deleted successfully' });
+      // Delete raw CSV files for this month
+      const monthDir = path.join('data', 'cohorts', ods as string, cohort as string, month as string);
+      try {
+        await fs.rm(monthDir, { recursive: true, force: true });
+      } catch (fsError) {
+        // If directory doesn't exist, that's fine - we're deleting it anyway
+        console.log('Raw files directory not found (already deleted):', monthDir);
+      }
+
+      // Fetch updated file history
+      const baseDir = path.join('data', 'cohorts', ods as string, cohort as string);
+      const files: any[] = [];
+      
+      try {
+        const months = await fs.readdir(baseDir);
+        
+        for (const monthEntry of months) {
+          const monthDirPath = path.join(baseDir, monthEntry);
+          const stat = await fs.stat(monthDirPath);
+          
+          if (stat.isDirectory()) {
+            const monthFiles = await fs.readdir(monthDirPath);
+            
+            for (const filename of monthFiles) {
+              const filePath = path.join(monthDirPath, filename);
+              const fileStat = await fs.stat(filePath);
+              
+              files.push({
+                month: monthEntry,
+                filename,
+                size: fileStat.size,
+                uploadedAt: fileStat.mtime,
+                downloadUrl: `/api/cohorts/download/${ods}/${cohort}/${monthEntry}/${filename}`
+              });
+            }
+          }
+        }
+      } catch (readError) {
+        // Directory might not exist after deletion - that's OK
+      }
+
+      res.json({ 
+        ok: true, 
+        message: 'Cohort data and files deleted successfully',
+        history: files.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime())
+      });
     } catch (error) {
       console.error('Delete cohort data error:', error);
       res.status(500).json({ error: 'Failed to delete cohort data' });
