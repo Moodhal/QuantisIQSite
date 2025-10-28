@@ -116,7 +116,9 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
         fileInputRef.current.value = '';
       }
 
+      // Invalidate all cohort-related caches to refresh tiles and drawer data
       queryClient.invalidateQueries({ queryKey: ['/api/cohorts/summary', ods] });
+      queryClient.invalidateQueries({ queryKey: ['/api/cohorts', cohortId, 'breakdown', ods] });
       queryClient.invalidateQueries({ queryKey: ['/api/cohorts', cohortId, 'trend', ods] });
       queryClient.invalidateQueries({ queryKey: ['/api/cohorts/raw-files', cohortId, ods] });
       
