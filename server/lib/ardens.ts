@@ -353,6 +353,50 @@ const TOTAL_SYNONYMS: Record<string, string[]> = {
 };
 
 /**
+ * Positive category synonyms for computing cohort totals
+ * Used to sum only "positive" rows (exclude "not housebound", exclusions, etc.)
+ * Maps cohort names to category labels that indicate positive membership
+ */
+export const POSITIVE_SYNONYMS: Record<string, string[]> = {
+  housebound: ['housebound', 'requires home visit', 'home visit required', 'homebound'],
+  eol: ['end of life', 'eol', 'palliative', 'on eol register'],
+  care_home: ['care home', 'care-home resident', 'residential home', 'nursing home'],
+  ld: ['learning disability', 'ld register', 'ld'],
+  veterans: ['veteran', 'veterans', 'armed forces veterans'],
+  language_not_english: ['main language not english', 'primary language not english', 'not english'],
+  wheelchair: ['wheelchair users', 'wheelchair user', 'wheelchair dependent', 'wheelchair'],
+  homeless: ['homeless', 'unstably housed', 'no fixed abode', 'nfa'],
+  asylum_refugee: ['asylum', 'asylum seeker', 'refugee', 'asylum/refugee']
+};
+
+/**
+ * Compute correct cohort total by excluding negative/exclusion rows
+ * Uses explicit total row if available, otherwise sums only "positive" category rows
+ * @param cohort Cohort identifier
+ * @param facts Array of facts with dimension, category, and count
+ * @returns Correctly computed cohort total (excludes negative rows)
+ */
+export function pickPositiveCount(
+  cohort: string,
+  facts: { dimension: string; category: string; count: number }[]
+): number {
+  // 1) If we have an explicit total row, use it
+  const total = facts.find(f => f.dimension === 'status' && f.category === 'total');
+  if (total) return total.count;
+
+  // 2) Else, sum only rows that match the "positive" category synonyms (status dimension only)
+  const syns = (POSITIVE_SYNONYMS[cohort] || []).map(s => s.toLowerCase());
+  if (syns.length) {
+    return facts
+      .filter(f => f.dimension === 'status' && syns.some(s => f.category.toLowerCase().includes(s)))
+      .reduce((a, b) => a + b.count, 0);
+  }
+
+  // 3) Fallback: if no mapping, sum all facts (legacy behaviour)
+  return facts.reduce((a, b) => a + b.count, 0);
+}
+
+/**
  * Try to match a total value from a section using cohort-specific synonyms
  * @param section Parsed section with rows
  * @param cohort Cohort identifier
