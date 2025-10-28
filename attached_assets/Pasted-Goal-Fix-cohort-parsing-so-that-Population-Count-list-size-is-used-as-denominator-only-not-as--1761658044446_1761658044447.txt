@@ -1,0 +1,247 @@
+Goal
+Fix cohort parsing so that “Population Count” (list size) is used as denominator only, not as the cohort total; add robust label mapping for cohort totals; correct the summary aggregation so tiles show real data immediately after upload.
+
+Scope
+A) Parser & mapping in server/lib/ardens.ts
+B) Upload handler in server/routes.ts (pass denominator to facts)
+C) Summary/breakdown/trend routes (exclude meta; choose latest month)
+D) Client tiles refresh and display
+
+A) server/lib/ardens.ts  (create or edit)
+1) Add helpers:
+
+export function extractDenominator(fileText: string): number | null {
+  const lines = fileText.split(/\r?\n/)
+  // Look for lines like: "Population Count, 104068" or "Population Count","104,068"
+  const popLine = lines.find(l => /population\s*count/i.test(l))
+  if (!popLine) return null
+  const nums = popLine.match(/[-\d,]+/g)
+  if (!nums) return null
+  const n = parseInt(nums[nums.length - 1].replace(/,/g, ''), 10)
+  return Number.isFinite(n) ? n : null
+}
+
+export function normaliseLabel(s: string): string {
+  return String(s || '')
+    .replace(/^"+|"+$/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/–|—/g, '-')
+}
+
+export type Section = { section: string, rows: Array<{ label: string, value: number }> }
+
+export function parseArdensSections(fileText: string): Section[] {
+  // CSV-like but we treat it as text to be robust to encoding/quotes.
+  const lines = fileText.split(/\r?\n/)
+
+  const sections: Section[] = []
+  let current: Section | null = null
+
+  const split = (line: string) => {
+    // split by comma while being tolerant of simple quoted fields
+    const parts = line.split(',').map(x => x.replace(/^"+|"+$/g, '').trim())
+    return parts
+  }
+
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line) continue
+
+    const parts = split(raw)
+    const [first, second, ...rest] = parts
+
+    const isHeader =
+      first && (!second || second === '') &&
+      rest.every(x => !x || x === '')
+
+    if (isHeader) {
+      // start new section
+      if (current && current.rows.length) sections.push(current)
+      current = { section: first, rows: [] }
+      continue
+    }
+
+    // row inside a section
+    if (current) {
+      const label = parts[0]
+      const valStr = parts.slice(-1)[0] || ''
+      const num = parseInt(valStr.replace(/,/g, ''), 10)
+      if (!isNaN(num)) {
+        current.rows.push({ label, value: num })
+      }
+    }
+  }
+  if (current && current.rows.length) sections.push(current)
+  return sections
+}
+
+const TOTAL_SYNONYMS: Record<string, string[]> = {
+  housebound: [
+    'housebound','requires home visit','patients requiring home visit',
+    'home visit required','homebound'
+  ],
+  eol: ['end of life','eol','palliative','on eol register','palliative register'],
+  care_home: ['care home','care-home resident','care home residents','residential home','nursing home'],
+  ld: ['learning disability','ld register','ld'],
+  veterans: ['veterans','armed forces veterans','military veterans','veteran'],
+  language_not_english: ['main language not english','primary language not english','not english'],
+  wheelchair: ['wheelchair users','wheelchair user','wheelchair dependent','wheelchair'],
+  homeless: ['homeless','unstably housed','no fixed abode','nfa'],
+  asylum_refugee: ['asylum','asylum seeker','refugee','resettled','asylum/refugee'],
+}
+
+function matchTotal(section: Section, cohort: string): number | null {
+  const syns = TOTAL_SYNONYMS[cohort] || []
+  for (const row of section.rows) {
+    const lab = normaliseLabel(row.label)
+    if (syns.some(s => lab.includes(s))) {
+      return row.value
+    }
+    // also accept generic 'total' if present
+    if (lab === 'total' || lab === 'patients') return row.value
+  }
+  return null
+}
+
+export function mapToFacts(opts: {
+  orgId: string
+  cohort: string
+  ods: string
+  month: string
+  sections: Section[]
+  filename: string
+  denominator?: number | null
+}) {
+  const { orgId, cohort, ods, month, sections, filename } = opts
+  const denom = (opts.denominator ?? null) as number | null
+
+  type Fact = {
+    orgId: string, ods: string, month: string, cohort: string,
+    dimension: string, category: string, count: number,
+    denominator: number | null, source_file: string
+  }
+  const facts: Fact[] = []
+
+  const add = (dimension: string, category: string, count: number) => {
+    facts.push({
+      orgId, ods, month, cohort,
+      dimension, category, count,
+      denominator: denom, source_file: filename
+    })
+  }
+
+  const normSections = sections.map(s => ({ ...s, section: normaliseLabel(s.section) }))
+
+  if (cohort === 'carers') {
+    // age bands
+    const ageSec = normSections.find(s => s.section.includes('age'))
+    if (ageSec) {
+      for (const r of ageSec.rows) {
+        add('age_band', normaliseLabel(r.label), r.value)
+      }
+    }
+    // type of carer
+    const typeSec = normSections.find(s => s.section.includes('type'))
+    if (typeSec) {
+      for (const r of typeSec.rows) {
+        add('carer_type', normaliseLabel(r.label), r.value)
+      }
+    }
+  } else if (cohort === 'ais') {
+    // Accept multiple sections; treat all row sums as the cohort count.
+    for (const sec of normSections) {
+      const secName = sec.section
+      let dim = ''
+      if (secName.includes('communication')) dim = 'communication_need'
+      else if (secName.includes('format')) dim = 'format_need'
+      else if (secName.includes('interpreter')) dim = 'interpreter'
+      else if (secName.includes('reasonable')) dim = 'adjustment_type'
+      else continue
+      for (const r of sec.rows) {
+        add(dim, normaliseLabel(r.label), r.value)
+      }
+    }
+  } else if (cohort === 'age_bands') {
+    const ageSec = normSections.find(s => s.section.includes('age'))
+    if (ageSec) {
+      for (const r of ageSec.rows) add('age_band', normaliseLabel(r.label), r.value)
+    }
+  } else {
+    // single-total style cohorts
+    // find first section where a known synonym matches; if none, take the section whose name includes cohort name
+    let chosen: Section | null = null
+    const secByName = normSections.find(s => s.section.includes(cohort.replace('_',' ')))
+    if (secByName) chosen = secByName
+    if (!chosen) chosen = normSections.find(s => matchTotal(s, cohort) !== null) || null
+
+    if (chosen) {
+      const m = matchTotal(chosen, cohort)
+      if (m !== null) {
+        // store a single total row
+        add('status', 'total', m)
+      } else {
+        // fallback: if section only has one numeric row, treat it as total
+        if (chosen.rows.length === 1) add('status', 'total', chosen.rows[0].value)
+      }
+    }
+
+    // Additionally, if this file contains sub-breakdowns (e.g., statuses), ingest them too.
+    if (chosen && chosen.rows.length > 1) {
+      for (const r of chosen.rows) {
+        const lab = normaliseLabel(r.label)
+        if (lab === 'total' || lab.includes('population count')) continue
+        add('status', lab, r.value)
+      }
+    }
+  }
+
+  return facts
+}
+
+export function detectMonthFromText(s: string): string | null { /* already implemented previously */ }
+export function detectMonthFromFilename(name: string): string | null { /* already implemented previously */ }
+
+2) IMPORTANT: ensure we NEVER add a fact for "Population Count". Denominator only.
+
+B) server/routes.ts
+1) In POST /api/cohorts/upload:
+   - After reading fileText, call:
+       const denominator = extractDenominator(fileText)
+   - Pass this denominator into mapToFacts(...) so each fact stores denominator for per-1000.
+   - DO NOT insert any fact for the population line.
+   - After insert, respond with { inserted, inferredMonth }.
+
+2) In GET /api/cohorts/summary:
+   - If no `month` query is provided, auto-select the latest month available for that ODS in cohort_facts (max by month string).
+   - For each cohort:
+       - sum **only** facts where dimension != '__meta__' and category NOT IN ('population count','parent population')
+       - count = sum(count)
+       - per1000 = denominator ? Math.round((count / denominator) * 1000) : null
+       - lastUpdated = max(imported_at) for that cohort+month
+   - Return `hasData: boolean` per cohort so the client can drop the “No data available” label.
+
+3) In GET /api/cohorts/:cohort/breakdown and /trend:
+   - Same exclusion rules (ignore population/meta).
+
+C) CLIENT
+1) After a successful upload, invalidate:
+   - ['/api/cohorts/summary', ods]
+   - ['/api/cohorts/${cohort}/breakdown', ods]
+   - ['/api/cohorts/${cohort}/trend', ods]
+   Ensure tiles immediately reflect counts (remove “No data available” pill if hasData=true).
+
+2) Tile component:
+   - If summary.cohorts[cohort].hasData === true, show the count/per-1000 and a mini sparkline; otherwise show “Upload CSV”.
+
+D) QA
+- Upload these (no renaming): 'housebound.csv','eol.csv','care home.csv','LD.csv','veterans.csv','main language NOT english.csv','wheelchair.csv','homeless.csv','asylum.csv'
+- Expect:
+   • Housebound tile shows the correct total (NOT the list size).
+   • Drawer Overview shows total and per-1000 (if denominator exists).
+   • Veterans keeps working.
+   • Trend has one point for the selected month.
+   • “No data available” disappears from populated tiles.
+
+Please implement all changes above with clear error handling. No placeholders.
