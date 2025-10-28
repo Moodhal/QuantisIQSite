@@ -1,0 +1,78 @@
+Goal
+Make cohort uploads robust:
+1) Month inference supports many header variants and filename patterns.
+2) Upload UI always presents a Month (YYYY-MM) selector (auto-filled when possible).
+3) Server accepts client-supplied month and no longer fails just because “Last Run” isn’t present. Errors must be explicit and actionable.
+
+Changes
+
+A) Server: month inference utilities (server/lib/ardens.ts)
+- Add:
+  export function detectMonthFromText(s: string): string | null
+    • Look for case-insensitive variants on the first ~80 lines:
+      ["Last Run","Report run","Run date","Produced","Generated","Extracted","Created","Downloaded at","Exported"]
+    • Extract a date using regexes (try in order):
+      - ISO: /(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/
+      - DMY with named months: /(\d{1,2})[ \-\/](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ \-\/](\d{2,4})/i
+      - DMY numeric: /(\d{1,2})[ \-\/](\d{1,2})[ \-\/](\d{2,4})/
+    • Return 'YYYY-MM' (pad month).
+
+  export function detectMonthFromFilename(name: string): string | null
+    • Patterns:
+      - Month name + year: /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov)[a-z]*[ _\-]?(20\d{2})/i
+      - Year + month: /(20\d{2})[ _\-\.]?(0?[1-9]|1[0-2])/
+      - DMY in name: /(\d{1,2})[ \-_.](\d{1,2})[ \-_.](\d{2,4})/
+    • Return 'YYYY-MM' if matched, else null.
+
+B) Server: upload route (server/routes.ts)
+- In POST /api/cohorts/upload:
+  • Accept optional body param 'month' (YYYY-MM).
+  • If not provided, try detectMonthFromText(fileText); if null, try detectMonthFromFilename(originalname).
+  • If still null, DO NOT 400 immediately:
+      - proceed with insert using a 'month' provided by client OR, if still missing, return 422 with error:
+        { code:"MONTH_REQUIRED", message:"Please select a month (YYYY-MM).", suggestions:["Pick a month in the uploader."] }
+  • Keep saving the raw file to /data/cohorts/<ODS>/<cohort>/<YYYY-MM or unknown>/originalname.
+  • Ensure response includes { inferredMonth: "YYYY-MM" | null }.
+
+C) Client: Upload component (client/src/components/cohorts/UploadCsv.tsx)
+- Always show a Month selector:
+  • Label: "Data Month"
+  • Input: YYYY-MM (use a month picker or text with pattern /^\d{4}-(0[1-9]|1[0-2])$/)
+  • Behaviour:
+     - After file pick, call a lightweight infer endpoint OR read first 8KB client-side and run the same regexes to auto-fill.
+       (Simpler: POST to /api/cohorts/upload?cohort=...&ods=... with 'dryRun=true' to get inferredMonth & validations WITHOUT insert. If dryRun not desired, implement a small /api/cohorts/infer-month endpoint.)
+     - If inference fails, leave empty and mark field required.
+
+- On submit:
+  • Send 'month' with the form data.
+  • If server returns 422 MONTH_REQUIRED, focus the month input and show helper text: “Select the month your CSV represents (YYYY-MM).”
+
+- Copy deck:
+  • Helper text under file input:
+    “We try to auto-detect the month from your file or filename. If we can’t, please select it.”
+
+- Test IDs:
+  cohort-upload-month, cohort-upload-input, cohort-upload-submit
+
+D) Parser tolerance (server/lib/ardens.ts mapToFacts)
+- No changes to facts shape, but ensure the section detector works when headers are quoted or have trailing commas:
+   • Treat a line as section header if:
+     - first cell is non-empty, AND all remaining cells are empty/whitespace.
+   • Trim quotes/whitespace for both headers and row labels.
+   • Accept numeric values with commas or empty '—' (skip with warning).
+
+E) UX polish in CohortDrawer Data tab
+- Show “Inferred month: <value>” after file select (if any).
+- If inferred month differs from user-selected month, show a subtle warning: “Using selected month.”
+- Persist the last used month per cohort in local state to reduce retyping.
+
+F) QA
+- Upload the following without renaming and without a “Last Run” header:
+  'housebound.csv','eol.csv','care home.csv','LD.csv','veterans.csv','main language NOT english.csv','wheelchair.csv','homeless.csv','asylum.csv'
+- Ensure: tile KPIs update; clicking tile opens drawer with Overview/Breakdown/Data; file history lists the upload; trend shows the new point.
+- Error messaging examples:
+  - Missing month: “Please select a month (YYYY-MM).”
+  - Unrecognised section: “Section ‘X’ isn’t recognised for cohort ‘ais’. Expected one of: Communication needs, Format needs, Interpreter, Reasonable adjustments.”
+  - Non-numeric: “Row ‘BSL’ has non-numeric value ‘—’. Row skipped.”
+
+Please implement all items above with no placeholders and consistent styling with the app.
