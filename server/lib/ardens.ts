@@ -1,33 +1,139 @@
 import type { InsertCohortFact } from "@shared/schema";
 
 /**
- * Detect month from CSV text by finding "Last Run" line and parsing the date
- * @param text CSV file content as string
+ * Detect month from CSV text by finding various header variants and parsing the date
+ * Supports: "Last Run", "Report run", "Run date", "Produced", "Generated", "Extracted", 
+ *           "Created", "Downloaded at", "Exported"
+ * @param text CSV file content as string (checks first ~80 lines)
  * @returns Month in YYYY-MM format or null if not found
  */
 export function detectMonthFromText(text: string): string | null {
-  const lines = text.split('\n');
+  const lines = text.split('\n').slice(0, 80); // Check first 80 lines
+  
+  // Header variants to look for
+  const headerVariants = [
+    'last run',
+    'report run',
+    'run date',
+    'produced',
+    'generated',
+    'extracted',
+    'created',
+    'downloaded at',
+    'exported'
+  ];
   
   for (const line of lines) {
-    // Look for "Last Run" or similar patterns
-    if (line.toLowerCase().includes('last run')) {
-      // Try to extract date in various formats
-      // Format: Last Run: DD/MM/YYYY or DD-MM-YYYY
-      const dateMatch = line.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
-      if (dateMatch) {
-        const day = dateMatch[1].padStart(2, '0');
-        const month = dateMatch[2].padStart(2, '0');
-        const year = dateMatch[3];
-        return `${year}-${month}`;
+    const lowerLine = line.toLowerCase();
+    
+    // Check if this line contains any of our header variants
+    const hasHeader = headerVariants.some(variant => lowerLine.includes(variant));
+    if (!hasHeader) continue;
+    
+    // Try ISO format first: YYYY-MM-DD or YYYY/MM/DD
+    const isoMatch = line.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    if (isoMatch) {
+      const year = isoMatch[1];
+      const month = isoMatch[2].padStart(2, '0');
+      return `${year}-${month}`;
+    }
+    
+    // Try DMY with named months: DD Mon YYYY or DD-Mon-YYYY
+    const namedMonthMatch = line.match(/(\d{1,2})[ \-\/](Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ \-\/](\d{2,4})/i);
+    if (namedMonthMatch) {
+      const day = namedMonthMatch[1];
+      const monthName = namedMonthMatch[2].toLowerCase();
+      let year = namedMonthMatch[3];
+      
+      // Handle 2-digit years
+      if (year.length === 2) {
+        year = '20' + year;
       }
       
-      // Format: YYYY-MM-DD or YYYY/MM/DD
-      const isoMatch = line.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
-      if (isoMatch) {
-        const year = isoMatch[1];
-        const month = isoMatch[2].padStart(2, '0');
+      // Convert month name to number
+      const monthMap: Record<string, string> = {
+        'jan': '01', 'feb': '02', 'mar': '03', 'apr': '04',
+        'may': '05', 'jun': '06', 'jul': '07', 'aug': '08',
+        'sep': '09', 'oct': '10', 'nov': '11', 'dec': '12'
+      };
+      
+      const month = monthMap[monthName.slice(0, 3)];
+      if (month) {
         return `${year}-${month}`;
       }
+    }
+    
+    // Try DMY numeric: DD/MM/YYYY or DD-MM-YYYY
+    const dmyMatch = line.match(/(\d{1,2})[ \-\/](\d{1,2})[ \-\/](\d{2,4})/);
+    if (dmyMatch) {
+      const day = dmyMatch[1];
+      const month = dmyMatch[2].padStart(2, '0');
+      let year = dmyMatch[3];
+      
+      // Handle 2-digit years
+      if (year.length === 2) {
+        year = '20' + year;
+      }
+      
+      return `${year}-${month}`;
+    }
+  }
+  
+  return null;
+}
+
+/**
+ * Detect month from filename using common patterns
+ * Supports: month name + year, year + month, DMY in filename
+ * @param filename Original filename
+ * @returns Month in YYYY-MM format or null if not found
+ */
+export function detectMonthFromFilename(filename: string): string | null {
+  // Remove file extension
+  const nameWithoutExt = filename.replace(/\.[^.]+$/, '');
+  
+  // Try month name + year: "Jan 2024" or "January_2024"
+  const monthYearMatch = nameWithoutExt.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ _\-]?(20\d{2})/i);
+  if (monthYearMatch) {
+    const monthName = monthYearMatch[1].toLowerCase();
+    const year = monthYearMatch[2];
+    
+    const monthMap: Record<string, string> = {
+      'jan': '01', 'feb': '02', 'mar': '03', 'apr': '04',
+      'may': '05', 'jun': '06', 'jul': '07', 'aug': '08',
+      'sep': '09', 'oct': '10', 'nov': '11', 'dec': '12'
+    };
+    
+    const month = monthMap[monthName.slice(0, 3)];
+    if (month) {
+      return `${year}-${month}`;
+    }
+  }
+  
+  // Try year + month: "2024-09" or "202409" or "2024_09"
+  const yearMonthMatch = nameWithoutExt.match(/(20\d{2})[ _\-\.]?(0?[1-9]|1[0-2])/);
+  if (yearMonthMatch) {
+    const year = yearMonthMatch[1];
+    const month = yearMonthMatch[2].padStart(2, '0');
+    return `${year}-${month}`;
+  }
+  
+  // Try DMY in filename: "01-09-2024" or "01_09_2024"
+  const dmyMatch = nameWithoutExt.match(/(\d{1,2})[ \-_.](\d{1,2})[ \-_.](\d{2,4})/);
+  if (dmyMatch) {
+    const day = dmyMatch[1];
+    const month = dmyMatch[2].padStart(2, '0');
+    let year = dmyMatch[3];
+    
+    // Handle 2-digit years
+    if (year.length === 2) {
+      year = '20' + year;
+    }
+    
+    // Validate month is in range 1-12
+    const monthNum = parseInt(month, 10);
+    if (monthNum >= 1 && monthNum <= 12) {
+      return `${year}-${month}`;
     }
   }
   
@@ -92,23 +198,31 @@ export function parseArdensSections(text: string): ParsedSection[] {
     let currentSection: ParsedSection | null = null;
     
     for (const row of records) {
+      // Trim and clean all cells, removing quotes and whitespace
+      const cleanedRow = row.map((cell: string) => 
+        (cell || '').toString().trim().replace(/^"|"$/g, '')
+      );
+      
+      const firstCell = cleanedRow[0];
+      
       // Skip comment lines and metadata
-      if (row[0] && (
-        row[0].startsWith('#') || 
-        row[0].toLowerCase().includes('last run') || 
-        row[0].toLowerCase().includes('ardens') ||
-        row[0].toLowerCase().includes('patient list')
+      if (firstCell && (
+        firstCell.startsWith('#') || 
+        firstCell.toLowerCase().includes('last run') || 
+        firstCell.toLowerCase().includes('ardens') ||
+        firstCell.toLowerCase().includes('patient list')
       )) {
         continue;
       }
       
-      if (row.length < 2) continue;
+      if (cleanedRow.length < 1) continue;
       
-      const firstCell = (row[0] || '').trim();
-      const secondCell = (row[1] || '').trim();
+      // Check if all remaining cells are empty/whitespace (section header detection)
+      const remainingCells = cleanedRow.slice(1);
+      const allRemainingEmpty = remainingCells.every((cell: string) => !cell || cell.trim() === '');
       
-      // Detect section header: first cell non-empty, second cell empty or blank
-      if (firstCell && (!secondCell || secondCell === '')) {
+      // Detect section header: first cell non-empty AND all remaining cells empty/whitespace
+      if (firstCell && allRemainingEmpty) {
         // Save previous section if exists
         if (currentSection && currentSection.rows.length > 0) {
           sections.push(currentSection);
@@ -120,28 +234,37 @@ export function parseArdensSections(text: string): ParsedSection[] {
           rows: []
         };
       } 
-      // Data row: both cells have content
-      else if (firstCell && secondCell) {
-        // Handle numeric values (remove commas from numbers like "1,234")
-        let value = parseFloat(secondCell.replace(/,/g, ''));
+      // Data row: first cell non-empty and at least one other cell has content
+      else if (firstCell && !allRemainingEmpty) {
+        // Try to find a numeric value in the row
+        let value: number | null = null;
         
-        // If second cell is not numeric, try additional columns
-        if (isNaN(value) && row.length > 2) {
-          // Check if any subsequent column has a numeric value
-          for (let i = 2; i < row.length; i++) {
-            const cellValue = parseFloat((row[i] || '').replace(/,/g, ''));
-            if (!isNaN(cellValue)) {
-              value = cellValue;
-              break;
-            }
+        // Check each cell starting from second column
+        for (let i = 1; i < cleanedRow.length; i++) {
+          const cell = cleanedRow[i];
+          
+          // Skip empty dash characters
+          if (cell === '—' || cell === '-' || cell === '') {
+            continue;
+          }
+          
+          // Try to parse as number (remove commas first)
+          const numValue = parseFloat(cell.replace(/,/g, ''));
+          if (!isNaN(numValue)) {
+            value = numValue;
+            break;
           }
         }
         
-        if (!isNaN(value) && currentSection) {
+        // If we found a valid numeric value and we're in a section, add the row
+        if (value !== null && currentSection) {
           currentSection.rows.push({
             label: firstCell,
             value: value
           });
+        } else if (currentSection) {
+          // Log warning for non-numeric values
+          console.warn(`Row '${firstCell}' has non-numeric value. Row skipped.`);
         }
       }
     }

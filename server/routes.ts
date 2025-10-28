@@ -5,7 +5,7 @@ import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema,
 import { scanAndImport } from "./lib/ingest";
 import { getWorkforceDetailed, getWorkforceHigh, getWorkforceIndividual } from "./lib/workforce";
 import { getOdsPractice, searchOdsPractices, getActivePractices } from "./lib/ods";
-import { detectMonthFromText, parseArdensSections, mapToFacts } from "./lib/ardens";
+import { detectMonthFromText, detectMonthFromFilename, parseArdensSections, mapToFacts } from "./lib/ardens";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -1734,12 +1734,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // UNIFIED COHORT FACTS API (Population & Needs)
   // ============================================================================
 
-  // POST /api/cohorts/upload?cohort=<name>&ods=<code>&month=<yyyy-mm>
+  // POST /api/cohorts/upload?cohort=<name>&ods=<code>
   // Upload CSV file, parse with Ardens parser, persist raw file, and insert facts
+  // Accepts optional 'month' in request body (YYYY-MM format)
   app.post("/api/cohorts/upload", authMiddleware, upload.single('file'), async (req: any, res) => {
     try {
       const { cohort, ods } = req.query;
-      let { month } = req.query;
+      // Month can come from body or query
+      let month = req.body.month || req.query.month;
 
       // Validate required parameters
       if (!cohort || !ods) {
@@ -1775,16 +1777,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Read file text
       const fileText = req.file.buffer.toString('utf-8');
+      const filename = req.file.originalname;
 
-      // Infer month from file if not provided
+      // Track inferred month for response
+      let inferredMonth: string | null = null;
+
+      // Infer month from file if not provided by client
       if (!month) {
-        month = detectMonthFromText(fileText);
-        if (!month) {
-          return res.status(400).json({ 
-            error: 'Month detection failed', 
-            message: 'Could not find "Last Run" line in CSV to infer month. Please provide month parameter (YYYY-MM format)' 
+        // Try detecting from file content first
+        inferredMonth = detectMonthFromText(fileText);
+        
+        // If not found in content, try filename
+        if (!inferredMonth) {
+          inferredMonth = detectMonthFromFilename(filename);
+        }
+        
+        // If still null, return 422 with MONTH_REQUIRED error
+        if (!inferredMonth) {
+          return res.status(422).json({ 
+            code: 'MONTH_REQUIRED',
+            error: 'Month required', 
+            message: 'Please select a month (YYYY-MM).',
+            suggestions: ['Pick a month in the uploader.'],
+            inferredMonth: null
           });
         }
+        
+        month = inferredMonth;
       }
 
       // Validate month format
@@ -1847,6 +1866,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         month,
         cohort,
         ods,
+        inferredMonth: inferredMonth || month,
         warnings: [],
         errors: []
       });
@@ -1855,6 +1875,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ 
         error: 'Upload failed', 
         message: error.message || 'An error occurred while processing the upload' 
+      });
+    }
+  });
+
+  // GET /api/cohorts/infer-month
+  // Lightweight endpoint to infer month from uploaded file without inserting facts
+  // Helps UI auto-fill the month selector
+  app.post("/api/cohorts/infer-month", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ 
+          error: 'No file uploaded', 
+          message: 'Please provide a CSV file' 
+        });
+      }
+
+      // Read file text
+      const fileText = req.file.buffer.toString('utf-8');
+      const filename = req.file.originalname;
+
+      // Try detecting from file content first
+      let inferredMonth = detectMonthFromText(fileText);
+      
+      // If not found in content, try filename
+      if (!inferredMonth) {
+        inferredMonth = detectMonthFromFilename(filename);
+      }
+
+      // Return inferred month and suggestions
+      const suggestions = [];
+      if (!inferredMonth) {
+        suggestions.push('Could not detect month from file content or filename.');
+        suggestions.push('Please select the month manually (YYYY-MM format).');
+      }
+
+      res.json({ 
+        inferredMonth,
+        suggestions
+      });
+    } catch (error: any) {
+      console.error('Month inference error:', error);
+      res.status(500).json({ 
+        error: 'Inference failed', 
+        message: error.message || 'An error occurred while inferring month'
       });
     }
   });

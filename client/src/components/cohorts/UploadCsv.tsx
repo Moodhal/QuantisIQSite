@@ -1,9 +1,11 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Upload, FileUp, CheckCircle2, XCircle } from "lucide-react";
+import { Upload, FileUp, CheckCircle2, XCircle, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 
@@ -15,14 +17,69 @@ interface UploadCsvProps {
 
 export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [month, setMonth] = useState<string>('');
+  const [inferredMonth, setInferredMonth] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const monthInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const uploadMutation = useMutation({
+  // Load last used month from localStorage on mount
+  useEffect(() => {
+    const savedMonth = localStorage.getItem(`cohort-month-${cohortId}`);
+    if (savedMonth) {
+      setMonth(savedMonth);
+    }
+  }, [cohortId]);
+
+  // Mutation to infer month from file
+  const inferMonthMutation = useMutation({
     mutationFn: async (file: File) => {
       const formData = new FormData();
       formData.append('file', file);
+      
+      const response = await fetch('/api/cohorts/infer-month', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to infer month');
+      }
+
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.inferredMonth) {
+        setInferredMonth(data.inferredMonth);
+        setMonth(data.inferredMonth);
+      } else {
+        setInferredMonth(null);
+        // Focus month input if inference failed
+        monthInputRef.current?.focus();
+      }
+    },
+    onError: () => {
+      // Silently fail - user can still enter month manually
+      setInferredMonth(null);
+    },
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedFile || !month) {
+        throw new Error('File and month are required');
+      }
+
+      // Validate month format
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        throw new Error('Month must be in YYYY-MM format (e.g., 2025-01)');
+      }
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('month', month);
       
       const response = await fetch(`/api/cohorts/upload?cohort=${cohortId}&ods=${ods}`, {
         method: 'POST',
@@ -32,6 +89,13 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
 
       if (!response.ok) {
         const error = await response.json();
+        
+        // Handle MONTH_REQUIRED error specifically
+        if (error.code === 'MONTH_REQUIRED') {
+          monthInputRef.current?.focus();
+          throw new Error(error.message || 'Please select a month (YYYY-MM).');
+        }
+        
         throw new Error(error.message || 'Upload failed');
       }
 
@@ -40,10 +104,14 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
     onSuccess: (data) => {
       toast({
         title: "Upload successful",
-        description: `Successfully uploaded ${data.inserted} patient records for ${data.uploadMonth}`,
+        description: `Successfully uploaded ${data.inserted} facts for ${data.month}`,
       });
       
+      // Save month to localStorage for next time
+      localStorage.setItem(`cohort-month-${cohortId}`, month);
+      
       setSelectedFile(null);
+      setInferredMonth(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -76,6 +144,9 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
     }
 
     setSelectedFile(file);
+    
+    // Try to infer month from file
+    inferMonthMutation.mutate(file);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -106,8 +177,8 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
   };
 
   const handleUpload = () => {
-    if (selectedFile) {
-      uploadMutation.mutate(selectedFile);
+    if (selectedFile && month) {
+      uploadMutation.mutate();
     }
   };
 
@@ -151,6 +222,14 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
                 <p className="text-sm text-muted-foreground">
                   {(selectedFile.size / 1024).toFixed(2)} KB
                 </p>
+                {inferMonthMutation.isPending && (
+                  <p className="text-xs text-muted-foreground">Detecting month...</p>
+                )}
+                {inferredMonth && (
+                  <p className="text-xs text-green-600">
+                    Inferred month: {inferredMonth}
+                  </p>
+                )}
               </div>
             ) : (
               <>
@@ -170,6 +249,34 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
               </>
             )}
           </div>
+        </div>
+
+        {/* Month selector */}
+        <div className="space-y-2">
+          <Label htmlFor="data-month" className="flex items-center gap-2">
+            <Calendar className="w-4 h-4" />
+            Data Month
+          </Label>
+          <Input
+            ref={monthInputRef}
+            id="data-month"
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            placeholder="YYYY-MM"
+            pattern="\d{4}-(0[1-9]|1[0-2])"
+            required
+            data-testid="cohort-upload-month"
+            className="font-mono"
+          />
+          <p className="text-xs text-muted-foreground">
+            We try to auto-detect the month from your file or filename. If we can't, please select it.
+          </p>
+          {inferredMonth && month !== inferredMonth && (
+            <p className="text-xs text-yellow-600">
+              Using selected month: {month}
+            </p>
+          )}
         </div>
 
         {uploadMutation.isPending && (
@@ -200,7 +307,7 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
         <div className="flex gap-3">
           <Button
             onClick={handleUpload}
-            disabled={!selectedFile || uploadMutation.isPending}
+            disabled={!selectedFile || !month || uploadMutation.isPending}
             className="flex-1"
             data-testid="cohort-upload-submit"
           >
@@ -212,6 +319,7 @@ export function UploadCsv({ cohortId, ods, onUploadSuccess }: UploadCsvProps) {
               variant="outline"
               onClick={() => {
                 setSelectedFile(null);
+                setInferredMonth(null);
                 if (fileInputRef.current) {
                   fileInputRef.current.value = '';
                 }
