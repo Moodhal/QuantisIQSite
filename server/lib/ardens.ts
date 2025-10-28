@@ -180,7 +180,7 @@ export function normaliseLabel(s: string): string {
 
 export type Section = { 
   section: string; 
-  rows: Array<{ label: string; value: number }> 
+  rows: Array<{ label: string; value: number; male?: number; female?: number }> 
 };
 
 /**
@@ -246,10 +246,24 @@ export function parseArdensSections(fileText: string): Section[] {
       } 
       // Data row: first cell non-empty and at least one other cell has content
       else if (firstCell && !allRemainingEmpty) {
-        // Try to find a numeric value in the row
-        let value: number | null = null;
+        // Special handling for age_bands with Male/Female columns
+        // Check if this might be a header row for columns (contains "Male" and "Female" text)
+        const hasMaleColumn = cleanedRow.some((cell: string) => 
+          cell.toLowerCase().includes('male') && !cell.toLowerCase().includes('female')
+        );
+        const hasFemaleColumn = cleanedRow.some((cell: string) => 
+          cell.toLowerCase().includes('female')
+        );
         
-        // Check each cell starting from second column
+        // If this looks like a column header row, skip it
+        if (hasMaleColumn && hasFemaleColumn) {
+          continue;
+        }
+        
+        // Try to parse numeric values
+        // For age bands, we may have multiple columns (Male, Female)
+        const numericValues: number[] = [];
+        
         for (let i = 1; i < cleanedRow.length; i++) {
           const cell = cleanedRow[i];
           
@@ -261,17 +275,27 @@ export function parseArdensSections(fileText: string): Section[] {
           // Try to parse as number (remove commas first)
           const numValue = parseFloat(cell.replace(/,/g, ''));
           if (!isNaN(numValue)) {
-            value = numValue;
-            break;
+            numericValues.push(numValue);
           }
         }
         
-        // If we found a valid numeric value and we're in a section, add the row
-        if (value !== null && currentSection) {
-          currentSection.rows.push({
-            label: firstCell,
-            value: value
-          });
+        // If we found numeric values and we're in a section, add the row
+        if (numericValues.length > 0 && currentSection) {
+          if (numericValues.length === 2) {
+            // Two columns: likely Male/Female
+            currentSection.rows.push({
+              label: firstCell,
+              value: numericValues[0] + numericValues[1], // Total
+              male: numericValues[0],
+              female: numericValues[1]
+            });
+          } else {
+            // Single column or other count
+            currentSection.rows.push({
+              label: firstCell,
+              value: numericValues[0]
+            });
+          }
         }
       }
     }
@@ -504,10 +528,21 @@ export function mapToFacts(input: MapToFactsInput): Omit<InsertCohortFact, 'id' 
       }
     }
   } else if (cohort === 'age_bands') {
+    // Handle age bands with optional Male/Female breakdown
+    // Expected formats:
+    // 1) Age Band, Count (single column)
+    // 2) Age Band, Male, Female (two columns with sex breakdown)
     const ageSec = normSections.find(s => s.section.includes('age'));
     if (ageSec) {
       for (const r of ageSec.rows) {
-        add('age_band', r.label, r.value);
+        // If we have male/female breakdown, create separate facts with '|' separator
+        if (r.male !== undefined && r.female !== undefined) {
+          add('age_band', `male|${r.label}`, r.male);
+          add('age_band', `female|${r.label}`, r.female);
+        } else {
+          // Generic age band (no sex breakdown)
+          add('age_band', r.label, r.value);
+        }
       }
     }
   } else {
