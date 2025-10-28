@@ -591,6 +591,26 @@ export const opsNhsApp = pgTable("ops_nhs_app", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Unified cohort facts table for Population & Needs
+export const cohortFacts = pgTable("cohort_facts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orgId: text("org_id").notNull(),
+  ods: text("ods").notNull(),
+  month: text("month").notNull(), // YYYY-MM format
+  cohort: text("cohort").notNull(), // carers, housebound, eol, care_home, ld, veterans, ais, language_not_english, wheelchair, homeless, asylum_refugee, age_bands
+  dimension: text("dimension").notNull(), // e.g., age_band, carer_type, status, need_type
+  category: text("category").notNull(), // e.g., 65-74, Young Carer, Interpreter required
+  count: integer("count").notNull().default(0),
+  denominator: integer("denominator"),
+  sourceFile: text("source_file").notNull(),
+  importedAt: timestamp("imported_at").defaultNow().notNull(),
+}, (table) => ({
+  // Composite index for querying by org/site/month/cohort
+  orgOdsMonthCohortIdx: sql`CREATE INDEX IF NOT EXISTS cohort_facts_org_ods_month_cohort_idx ON ${table} (org_id, ods, month, cohort)`,
+  // Index for dimension/category queries
+  cohortDimensionCategoryIdx: sql`CREATE INDEX IF NOT EXISTS cohort_facts_cohort_dimension_category_idx ON ${table} (cohort, dimension, category)`,
+}));
+
 // ============================================================================
 // STAFF MATRIX TABLES
 // ============================================================================
@@ -683,6 +703,7 @@ export const insertCohortHomelessnessSchema = createInsertSchema(cohortHomelessn
 export const insertCohortAsylumRefugeeSchema = createInsertSchema(cohortAsylumRefugee).omit({ id: true, createdAt: true });
 export const insertCohortLdAhcSchema = createInsertSchema(cohortLdAhc).omit({ id: true, createdAt: true });
 export const insertCohortCareHomeQaSchema = createInsertSchema(cohortCareHomeQa).omit({ id: true, createdAt: true });
+export const insertCohortFactSchema = createInsertSchema(cohortFacts).omit({ id: true, importedAt: true });
 
 // Ops insert schemas
 export const insertOpsAppointmentsSchema = createInsertSchema(opsAppointments).omit({ id: true, createdAt: true });
@@ -699,6 +720,8 @@ export type InsertCohortHomelessness = z.infer<typeof insertCohortHomelessnessSc
 export type InsertCohortAsylumRefugee = z.infer<typeof insertCohortAsylumRefugeeSchema>;
 export type InsertCohortLdAhc = z.infer<typeof insertCohortLdAhcSchema>;
 export type InsertCohortCareHomeQa = z.infer<typeof insertCohortCareHomeQaSchema>;
+export type InsertCohortFact = z.infer<typeof insertCohortFactSchema>;
+export type CohortFact = typeof cohortFacts.$inferSelect;
 export type InsertOpsAppointments = z.infer<typeof insertOpsAppointmentsSchema>;
 export type InsertOpsTelephony = z.infer<typeof insertOpsTelephonySchema>;
 export type InsertOpsNhsApp = z.infer<typeof insertOpsNhsAppSchema>;

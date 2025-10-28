@@ -1,17 +1,18 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, cohortLdAhc, cohortCareHomeQa, opsAppointments, opsTelephony, opsNhsApp } from "@shared/schema";
+import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, cohortLdAhc, cohortCareHomeQa, opsAppointments, opsTelephony, opsNhsApp, cohortFacts } from "@shared/schema";
 import { scanAndImport } from "./lib/ingest";
 import { getWorkforceDetailed, getWorkforceHigh, getWorkforceIndividual } from "./lib/workforce";
 import { getOdsPractice, searchOdsPractices, getActivePractices } from "./lib/ods";
+import { detectMonthFromText, parseArdensSections, mapToFacts } from "./lib/ardens";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import fetch from "node-fetch";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc, sql as sqlDrizzle } from "drizzle-orm";
 import fs from "fs";
 import path from "path";
 
@@ -1726,6 +1727,424 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Population needs data fetch error:', error);
       res.status(500).json({ error: 'Failed to fetch population data', message: String(error) });
+    }
+  });
+
+  // ============================================================================
+  // UNIFIED COHORT FACTS API (Population & Needs)
+  // ============================================================================
+
+  // POST /api/cohorts/upload?cohort=<name>&ods=<code>&month=<yyyy-mm>
+  // Upload CSV file, parse with Ardens parser, persist raw file, and insert facts
+  app.post("/api/cohorts/upload", authMiddleware, upload.single('file'), async (req: any, res) => {
+    try {
+      const { cohort, ods } = req.query;
+      let { month } = req.query;
+
+      // Validate required parameters
+      if (!cohort || !ods) {
+        return res.status(400).json({ 
+          error: 'Missing required parameters', 
+          message: 'Both cohort and ods query parameters are required' 
+        });
+      }
+
+      // Check org admin permission
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user || user.role !== 'ORG_ADMIN') {
+        return res.status(403).json({ 
+          error: 'Permission denied', 
+          message: 'Only org admins can upload cohort data' 
+        });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ 
+          error: 'No file uploaded', 
+          message: 'Please provide a CSV file to upload' 
+        });
+      }
+
+      const orgId = user.orgId;
+      if (!orgId) {
+        return res.status(403).json({ 
+          error: 'No organization', 
+          message: 'User must be assigned to an organization' 
+        });
+      }
+
+      // Read file text
+      const fileText = req.file.buffer.toString('utf-8');
+
+      // Infer month from file if not provided
+      if (!month) {
+        month = detectMonthFromText(fileText);
+        if (!month) {
+          return res.status(400).json({ 
+            error: 'Month detection failed', 
+            message: 'Could not find "Last Run" line in CSV to infer month. Please provide month parameter (YYYY-MM format)' 
+          });
+        }
+      }
+
+      // Validate month format
+      if (!/^\d{4}-\d{2}$/.test(month)) {
+        return res.status(400).json({ 
+          error: 'Invalid month format', 
+          message: 'Month must be in YYYY-MM format (e.g., 2025-01)' 
+        });
+      }
+
+      // Parse CSV sections
+      const sections = parseArdensSections(fileText);
+      if (sections.length === 0) {
+        return res.status(400).json({ 
+          error: 'No data sections found', 
+          message: 'CSV file does not contain recognizable data sections. Please check file format.' 
+        });
+      }
+
+      // Map to facts
+      const facts = mapToFacts({
+        cohort: cohort as string,
+        ods: ods as string,
+        month,
+        orgId,
+        sections,
+        filename: req.file.originalname,
+      });
+
+      if (facts.length === 0) {
+        return res.status(400).json({ 
+          error: 'No facts generated', 
+          message: 'Could not extract any valid data from CSV file' 
+        });
+      }
+
+      // Persist raw file to /data/cohorts/<ODS>/<cohort>/<YYYY-MM>/
+      const uploadDir = path.join(process.cwd(), 'data', 'cohorts', ods as string, cohort as string, month);
+      await fs.promises.mkdir(uploadDir, { recursive: true });
+      const filePath = path.join(uploadDir, req.file.originalname);
+      await fs.promises.writeFile(filePath, req.file.buffer);
+
+      // Delete existing facts for this cohort/ods/month to allow reimport
+      await db.delete(cohortFacts)
+        .where(
+          and(
+            eq(cohortFacts.orgId, orgId),
+            eq(cohortFacts.ods, ods as string),
+            eq(cohortFacts.month, month),
+            eq(cohortFacts.cohort, cohort as string)
+          )
+        );
+
+      // Insert new facts
+      const inserted = await db.insert(cohortFacts).values(facts);
+
+      res.json({ 
+        success: true, 
+        inserted: facts.length,
+        month,
+        cohort,
+        ods,
+        warnings: [],
+        errors: []
+      });
+    } catch (error: any) {
+      console.error('Cohort upload error:', error);
+      res.status(500).json({ 
+        error: 'Upload failed', 
+        message: error.message || 'An error occurred while processing the upload' 
+      });
+    }
+  });
+
+  // GET /api/cohorts/summary?ods=<code>&month=<yyyy-mm>
+  // Get summary of all cohorts with count and per-1000 for tiles
+  app.get("/api/cohorts/summary", authMiddleware, async (req: any, res) => {
+    try {
+      const { ods, month } = req.query;
+
+      if (!ods) {
+        return res.status(400).json({ error: 'Missing ods parameter' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user || !user.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      // Get list size for per-1000 calculation
+      const site = await storage.getSiteByOds(ods as string);
+      const listSize = site?.listSize || null;
+
+      // Define cohorts to query
+      const cohortNames = [
+        'carers', 'housebound', 'eol', 'care_home', 'ld', 'veterans', 
+        'ais', 'language_not_english', 'wheelchair', 'homeless', 'asylum_refugee'
+      ];
+
+      const cohortSummaries: Record<string, any> = {};
+
+      for (const cohortName of cohortNames) {
+        // Get latest month if not specified
+        let queryMonth = month as string | undefined;
+        if (!queryMonth) {
+          const latestResult = await db.select({ month: cohortFacts.month })
+            .from(cohortFacts)
+            .where(
+              and(
+                eq(cohortFacts.orgId, user.orgId),
+                eq(cohortFacts.ods, ods as string),
+                eq(cohortFacts.cohort, cohortName)
+              )
+            )
+            .orderBy(desc(cohortFacts.month))
+            .limit(1);
+          
+          if (latestResult.length > 0) {
+            queryMonth = latestResult[0].month;
+          }
+        }
+
+        if (queryMonth) {
+          // Sum counts for this cohort/month
+          const result = await db.select({
+            total: sqlDrizzle<number>`SUM(${cohortFacts.count})::int`,
+            lastUpdated: sqlDrizzle<Date>`MAX(${cohortFacts.importedAt})`,
+          })
+          .from(cohortFacts)
+          .where(
+            and(
+              eq(cohortFacts.orgId, user.orgId),
+              eq(cohortFacts.ods, ods as string),
+              eq(cohortFacts.cohort, cohortName),
+              eq(cohortFacts.month, queryMonth)
+            )
+          );
+
+          if (result.length > 0 && result[0].total) {
+            const count = result[0].total;
+            const per1000 = listSize ? ((count / listSize) * 1000).toFixed(1) : null;
+            
+            cohortSummaries[cohortName] = {
+              count,
+              per1000,
+              lastUpdated: result[0].lastUpdated,
+              month: queryMonth,
+            };
+          }
+        }
+      }
+
+      res.json({ cohorts: cohortSummaries });
+    } catch (error) {
+      console.error('Cohort summary error:', error);
+      res.status(500).json({ error: 'Failed to fetch cohort summary' });
+    }
+  });
+
+  // GET /api/cohorts/:cohort/breakdown?ods=<code>&month=<yyyy-mm>
+  // Get dimension/category breakdown for a specific cohort
+  app.get("/api/cohorts/:cohort/breakdown", authMiddleware, async (req: any, res) => {
+    try {
+      const { cohort } = req.params;
+      const { ods, month } = req.query;
+
+      if (!ods) {
+        return res.status(400).json({ error: 'Missing ods parameter' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user || !user.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      // Get latest month if not specified
+      let queryMonth = month as string | undefined;
+      if (!queryMonth) {
+        const latestResult = await db.select({ month: cohortFacts.month })
+          .from(cohortFacts)
+          .where(
+            and(
+              eq(cohortFacts.orgId, user.orgId),
+              eq(cohortFacts.ods, ods as string),
+              eq(cohortFacts.cohort, cohort)
+            )
+          )
+          .orderBy(desc(cohortFacts.month))
+          .limit(1);
+        
+        if (latestResult.length > 0) {
+          queryMonth = latestResult[0].month;
+        } else {
+          return res.json({ facts: [], lastUpdated: null, notes: 'No data available' });
+        }
+      }
+
+      // Get facts for this cohort/month
+      const facts = await db.select()
+        .from(cohortFacts)
+        .where(
+          and(
+            eq(cohortFacts.orgId, user.orgId),
+            eq(cohortFacts.ods, ods as string),
+            eq(cohortFacts.cohort, cohort),
+            eq(cohortFacts.month, queryMonth)
+          )
+        );
+
+      // Get unique dimensions
+      const dimensions = [...new Set(facts.map(f => f.dimension))];
+
+      // Get last updated timestamp
+      const lastUpdated = facts.length > 0 ? facts[0].importedAt : null;
+
+      res.json({ 
+        facts: facts.map(f => ({
+          dimension: f.dimension,
+          category: f.category,
+          count: f.count,
+        })),
+        dimensions,
+        lastUpdated,
+        month: queryMonth,
+        notes: facts.length > 0 ? null : 'No data available for this period'
+      });
+    } catch (error) {
+      console.error('Cohort breakdown error:', error);
+      res.status(500).json({ error: 'Failed to fetch cohort breakdown' });
+    }
+  });
+
+  // GET /api/cohorts/:cohort/trend?ods=<code>&months=<n>
+  // Get monthly trend data for last N months
+  app.get("/api/cohorts/:cohort/trend", authMiddleware, async (req: any, res) => {
+    try {
+      const { cohort } = req.params;
+      const { ods, months = '6' } = req.query;
+
+      if (!ods) {
+        return res.status(400).json({ error: 'Missing ods parameter' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user || !user.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const monthsCount = parseInt(months as string, 10);
+
+      // Get monthly totals
+      const trends = await db.select({
+        month: cohortFacts.month,
+        total: sqlDrizzle<number>`SUM(${cohortFacts.count})::int`,
+      })
+      .from(cohortFacts)
+      .where(
+        and(
+          eq(cohortFacts.orgId, user.orgId),
+          eq(cohortFacts.ods, ods as string),
+          eq(cohortFacts.cohort, cohort)
+        )
+      )
+      .groupBy(cohortFacts.month)
+      .orderBy(desc(cohortFacts.month))
+      .limit(monthsCount);
+
+      res.json({ trend: trends.reverse() }); // Reverse to show oldest to newest
+    } catch (error) {
+      console.error('Cohort trend error:', error);
+      res.status(500).json({ error: 'Failed to fetch cohort trend' });
+    }
+  });
+
+  // GET /api/cohorts/raw-files?cohort=<name>&ods=<code>
+  // List uploaded files with download links
+  app.get("/api/cohorts/raw-files", authMiddleware, async (req: any, res) => {
+    try {
+      const { cohort, ods } = req.query;
+
+      if (!cohort || !ods) {
+        return res.status(400).json({ error: 'Missing cohort or ods parameter' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user || !user.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const cohortDir = path.join(process.cwd(), 'data', 'cohorts', ods as string, cohort as string);
+      
+      // Check if directory exists
+      if (!fs.existsSync(cohortDir)) {
+        return res.json({ files: [] });
+      }
+
+      // Read all month directories
+      const months = await fs.promises.readdir(cohortDir);
+      const files: any[] = [];
+
+      for (const month of months) {
+        const monthDir = path.join(cohortDir, month);
+        const stat = await fs.promises.stat(monthDir);
+        
+        if (stat.isDirectory()) {
+          const monthFiles = await fs.promises.readdir(monthDir);
+          
+          for (const filename of monthFiles) {
+            const filePath = path.join(monthDir, filename);
+            const fileStat = await fs.promises.stat(filePath);
+            
+            files.push({
+              month,
+              filename,
+              size: fileStat.size,
+              uploadedAt: fileStat.mtime,
+              downloadUrl: `/api/cohorts/download/${ods}/${cohort}/${month}/${filename}`
+            });
+          }
+        }
+      }
+
+      res.json({ files: files.sort((a, b) => b.uploadedAt - a.uploadedAt) });
+    } catch (error) {
+      console.error('List files error:', error);
+      res.status(500).json({ error: 'Failed to list files' });
+    }
+  });
+
+  // DELETE /api/cohorts/facts?cohort=<name>&ods=<code>&month=<yyyy-mm>
+  // Admin-only: Delete facts for a specific month (to allow reimport)
+  app.delete("/api/cohorts/facts", authMiddleware, async (req: any, res) => {
+    try {
+      const { cohort, ods, month } = req.query;
+
+      if (!cohort || !ods || !month) {
+        return res.status(400).json({ error: 'Missing required parameters' });
+      }
+
+      // Check org admin permission
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user || user.role !== 'ORG_ADMIN' || !user.orgId) {
+        return res.status(403).json({ error: 'Only org admins can delete cohort data' });
+      }
+
+      // Delete facts
+      const result = await db.delete(cohortFacts)
+        .where(
+          and(
+            eq(cohortFacts.orgId, user.orgId),
+            eq(cohortFacts.ods, ods as string),
+            eq(cohortFacts.month, month as string),
+            eq(cohortFacts.cohort, cohort as string)
+          )
+        );
+
+      res.json({ success: true, message: 'Cohort data deleted successfully' });
+    } catch (error) {
+      console.error('Delete cohort data error:', error);
+      res.status(500).json({ error: 'Failed to delete cohort data' });
     }
   });
 
