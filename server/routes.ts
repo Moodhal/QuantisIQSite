@@ -5,7 +5,7 @@ import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema,
 import { scanAndImport } from "./lib/ingest";
 import { getWorkforceDetailed, getWorkforceHigh, getWorkforceIndividual } from "./lib/workforce";
 import { getOdsPractice, searchOdsPractices, getActivePractices } from "./lib/ods";
-import { detectMonthFromText, detectMonthFromFilename, parseArdensSections, mapToFacts } from "./lib/ardens";
+import { detectMonthFromText, detectMonthFromFilename, parseArdensSections, mapToFacts, extractDenominator } from "./lib/ardens";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -1819,6 +1819,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Extract denominator (Population Count) for per-1000 calculations
+      const denominator = extractDenominator(fileText);
+
       // Parse CSV sections
       const sections = parseArdensSections(fileText);
       if (sections.length === 0) {
@@ -1828,7 +1831,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Map to facts
+      // Map to facts (denominator is stored with each fact for per-1000 calculations)
       const facts = mapToFacts({
         cohort: cohort as string,
         ods: ods as string,
@@ -1836,6 +1839,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         orgId,
         sections,
         filename: req.file.originalname,
+        denominator,
       });
 
       if (facts.length === 0) {
