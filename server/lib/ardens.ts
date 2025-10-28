@@ -142,49 +142,59 @@ export function detectMonthFromFilename(filename: string): string | null {
 }
 
 /**
- * Detect parent population from CSV text
- * @param text CSV file content as string
- * @returns Object with label and optional count
+ * Extract denominator (Population Count / List Size) from CSV text
+ * Looks for lines like: "Population Count, 104068" or "Population Count","104,068"
+ * @param fileText CSV file content as string
+ * @returns Numeric population count or null if not found
  */
-export function detectParentPopulation(text: string): { label: string; count?: number } | null {
-  const lines = text.split('\n');
+export function extractDenominator(fileText: string): number | null {
+  const lines = fileText.split(/\r?\n/);
   
-  for (const line of lines) {
-    // Look for "Total" or "List Size" patterns
-    if (line.toLowerCase().includes('total') || line.toLowerCase().includes('list size')) {
-      const parts = line.split(',');
-      if (parts.length >= 2) {
-        const label = parts[0].trim().replace(/"/g, '');
-        const countStr = parts[1].trim().replace(/"/g, '');
-        const count = parseInt(countStr, 10);
-        
-        if (!isNaN(count)) {
-          return { label, count };
-        }
-      }
-    }
-  }
+  // Look for lines containing "Population Count" or "List Size"
+  const popLine = lines.find(l => /population\s*count|list\s*size/i.test(l));
+  if (!popLine) return null;
   
-  return null;
+  // Extract all numeric sequences (including comma-formatted numbers)
+  const nums = popLine.match(/[-\d,]+/g);
+  if (!nums || nums.length === 0) return null;
+  
+  // Take the last numeric value and remove commas
+  const n = parseInt(nums[nums.length - 1].replace(/,/g, ''), 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-interface ParsedSection {
-  section: string;
-  rows: Array<{ label: string; value: number }>;
+/**
+ * Normalize label text to standard format for comparison
+ * Handles quotes, whitespace, em-dashes, and case normalization
+ * @param s Raw label from CSV
+ * @returns Normalized label (lowercase, single spaces, no quotes)
+ */
+export function normaliseLabel(s: string): string {
+  return String(s || '')
+    .replace(/^"+|"+$/g, '')  // Remove surrounding quotes
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')     // Collapse multiple spaces
+    .replace(/–|—/g, '-');    // Normalize em-dashes to hyphens
 }
+
+export type Section = { 
+  section: string; 
+  rows: Array<{ label: string; value: number }> 
+};
 
 /**
  * Parse Ardens CSV into sections with headers and data rows
  * Uses proper CSV parsing to handle quoted fields and multi-column rows
- * A section header is a line where first cell is non-empty and second cell is empty
+ * A section header is a line where first cell is non-empty and all other cells are empty
  * Data rows follow until blank line or next header
- * @param text CSV file content as string
+ * @param fileText CSV file content as string
  * @returns Array of parsed sections
  */
-export function parseArdensSections(text: string): ParsedSection[] {
+export function parseArdensSections(fileText: string): Section[] {
   try {
     // Parse CSV with proper quote handling
-    const records = parse(text, {
+    const records = parse(fileText, {
       skip_empty_lines: true,
       relax_column_count: true, // Allow variable column counts
       trim: true,
@@ -192,8 +202,8 @@ export function parseArdensSections(text: string): ParsedSection[] {
       escape: '"',
     });
     
-    const sections: ParsedSection[] = [];
-    let currentSection: ParsedSection | null = null;
+    const sections: Section[] = [];
+    let currentSection: Section | null = null;
     
     for (const row of records) {
       // Trim and clean all cells, removing quotes and whitespace
@@ -203,12 +213,14 @@ export function parseArdensSections(text: string): ParsedSection[] {
       
       const firstCell = cleanedRow[0];
       
-      // Skip comment lines and metadata
+      // Skip comment lines, metadata, and population count (denominator only)
       if (firstCell && (
         firstCell.startsWith('#') || 
         firstCell.toLowerCase().includes('last run') || 
         firstCell.toLowerCase().includes('ardens') ||
-        firstCell.toLowerCase().includes('patient list')
+        firstCell.toLowerCase().includes('patient list') ||
+        firstCell.toLowerCase().includes('population count') ||
+        firstCell.toLowerCase().includes('list size')
       )) {
         continue;
       }
@@ -260,9 +272,6 @@ export function parseArdensSections(text: string): ParsedSection[] {
             label: firstCell,
             value: value
           });
-        } else if (currentSection) {
-          // Log warning for non-numeric values
-          console.warn(`Row '${firstCell}' has non-numeric value. Row skipped.`);
         }
       }
     }
@@ -281,46 +290,92 @@ export function parseArdensSections(text: string): ParsedSection[] {
 }
 
 /**
- * Normalize label text to standard format
- * Handles common quirks in Ardens data like "ten-nineteen" → "10-19"
- * @param label Raw label from CSV
- * @returns Normalized label
+ * Cohort-specific label synonyms for total matching
+ * Maps cohort names to common variations in CSV labels
  */
-export function normaliseLabel(label: string): string {
-  let normalized = label.trim();
+const TOTAL_SYNONYMS: Record<string, string[]> = {
+  housebound: [
+    'housebound',
+    'requires home visit',
+    'patients requiring home visit',
+    'home visit required',
+    'homebound'
+  ],
+  eol: [
+    'end of life',
+    'eol',
+    'palliative',
+    'on eol register',
+    'palliative register'
+  ],
+  care_home: [
+    'care home',
+    'care-home resident',
+    'care home residents',
+    'residential home',
+    'nursing home'
+  ],
+  ld: [
+    'learning disability',
+    'ld register',
+    'ld'
+  ],
+  veterans: [
+    'veterans',
+    'armed forces veterans',
+    'military veterans',
+    'veteran'
+  ],
+  language_not_english: [
+    'main language not english',
+    'primary language not english',
+    'not english'
+  ],
+  wheelchair: [
+    'wheelchair users',
+    'wheelchair user',
+    'wheelchair dependent',
+    'wheelchair'
+  ],
+  homeless: [
+    'homeless',
+    'unstably housed',
+    'no fixed abode',
+    'nfa'
+  ],
+  asylum_refugee: [
+    'asylum',
+    'asylum seeker',
+    'refugee',
+    'resettled',
+    'asylum/refugee'
+  ],
+};
+
+/**
+ * Try to match a total value from a section using cohort-specific synonyms
+ * @param section Parsed section with rows
+ * @param cohort Cohort identifier
+ * @returns Matched total value or null if not found
+ */
+function matchTotal(section: Section, cohort: string): number | null {
+  const syns = TOTAL_SYNONYMS[cohort] || [];
   
-  // Age band text to numeric mappings
-  const ageBandMap: Record<string, string> = {
-    'zero-nine': '0-9',
-    'ten-nineteen': '10-19',
-    'twenty-twenty nine': '20-29',
-    'thirty-thirty nine': '30-39',
-    'forty-forty nine': '40-49',
-    'fifty-fifty nine': '50-59',
-    'sixty-sixty four': '60-64',
-    'sixty five-seventy four': '65-74',
-    'seventy five-eighty four': '75-84',
-    'eighty five plus': '85+',
-    'ninety plus': '90+',
-  };
-  
-  // Check age band mappings (case-insensitive)
-  const lowerLabel = normalized.toLowerCase();
-  for (const [key, value] of Object.entries(ageBandMap)) {
-    if (lowerLabel.includes(key)) {
-      normalized = normalized.replace(new RegExp(key, 'gi'), value);
+  for (const row of section.rows) {
+    const lab = normaliseLabel(row.label);
+    
+    // Check if any synonym matches
+    if (syns.some(s => lab.includes(s))) {
+      return row.value;
+    }
+    
+    // Also accept generic 'total' or 'patients' if present
+    if (lab === 'total' || lab === 'patients') {
+      return row.value;
     }
   }
   
-  // Collapse multiple spaces
-  normalized = normalized.replace(/\s+/g, ' ');
-  
-  // Title case for certain words
-  normalized = normalized.replace(/\b(carer|veteran|housebound|homeless)\b/gi, (match) => {
-    return match.charAt(0).toUpperCase() + match.slice(1).toLowerCase();
-  });
-  
-  return normalized;
+  return null;
 }
 
 interface MapToFactsInput {
@@ -328,474 +383,121 @@ interface MapToFactsInput {
   ods: string;
   month: string;
   orgId: string;
-  sections: ParsedSection[];
+  sections: Section[];
   filename: string;
+  denominator?: number | null;
 }
 
 /**
  * Map parsed CSV sections to cohort facts based on cohort type
  * Each cohort has specific dimension mapping logic
- * @param input Parsed sections and metadata
+ * Uses denominator for per-1000 calculations (stored with each fact)
+ * @param input Parsed sections, metadata, and denominator
  * @returns Array of cohort facts ready for insertion
  */
 export function mapToFacts(input: MapToFactsInput): Omit<InsertCohortFact, 'id' | 'importedAt'>[] {
   const { cohort, ods, month, orgId, sections, filename } = input;
-  const facts: Omit<InsertCohortFact, 'id' | 'importedAt'>[] = [];
+  const denom = (input.denominator ?? null) as number | null;
+  
+  type Fact = Omit<InsertCohortFact, 'id' | 'importedAt'>;
+  const facts: Fact[] = [];
+  
+  // Helper to add a fact
+  const add = (dimension: string, category: string, count: number) => {
+    facts.push({
+      orgId,
+      ods,
+      month,
+      cohort,
+      dimension,
+      category,
+      count: Math.round(count),
+      denominator: denom,
+      sourceFile: filename
+    });
+  };
+  
+  // Normalize section names for easier matching
+  const normSections = sections.map(s => ({ ...s, section: normaliseLabel(s.section) }));
   
   // Cohort-specific mapping logic
-  switch (cohort.toLowerCase()) {
-    case 'carers':
-      for (const section of sections) {
-        const sectionLower = section.section.toLowerCase();
-        
-        // Age dimension
-        if (sectionLower.includes('age')) {
-          for (const row of section.rows) {
-            facts.push({
-              orgId,
-              ods,
-              month,
-              cohort: 'carers',
-              dimension: 'age_band',
-              category: normaliseLabel(row.label),
-              count: Math.round(row.value),
-              denominator: null,
-              sourceFile: filename,
-            });
-          }
-        }
-        // Carer type dimension
-        else if (sectionLower.includes('type')) {
-          for (const row of section.rows) {
-            facts.push({
-              orgId,
-              ods,
-              month,
-              cohort: 'carers',
-              dimension: 'carer_type',
-              category: normaliseLabel(row.label),
-              count: Math.round(row.value),
-              denominator: null,
-              sourceFile: filename,
-            });
-          }
-        }
-        // Default: status
-        else {
-          for (const row of section.rows) {
-            facts.push({
-              orgId,
-              ods,
-              month,
-              cohort: 'carers',
-              dimension: 'status',
-              category: normaliseLabel(row.label),
-              count: Math.round(row.value),
-              denominator: null,
-              sourceFile: filename,
-            });
-          }
-        }
+  if (cohort === 'carers') {
+    // Age bands
+    const ageSec = normSections.find(s => s.section.includes('age'));
+    if (ageSec) {
+      for (const r of ageSec.rows) {
+        add('age_band', r.label, r.value);
       }
-      break;
+    }
+    
+    // Type of carer
+    const typeSec = normSections.find(s => s.section.includes('type'));
+    if (typeSec) {
+      for (const r of typeSec.rows) {
+        add('carer_type', r.label, r.value);
+      }
+    }
+  } else if (cohort === 'ais' || cohort === 'accessible_information') {
+    // Accept multiple sections; treat all row sums as the cohort count
+    for (const sec of normSections) {
+      const secName = sec.section;
+      let dim = '';
       
-    case 'housebound':
-      // Single dimension: status
-      let totalHousebound = 0;
-      for (const section of sections) {
-        for (const row of section.rows) {
-          totalHousebound += row.value;
-        }
+      if (secName.includes('communication')) {
+        dim = 'communication_need';
+      } else if (secName.includes('format')) {
+        dim = 'format_need';
+      } else if (secName.includes('interpreter')) {
+        dim = 'interpreter';
+      } else if (secName.includes('reasonable') || secName.includes('adjustment')) {
+        dim = 'adjustment_type';
+      } else {
+        continue;
       }
-      if (totalHousebound > 0) {
-        facts.push({
-          orgId,
-          ods,
-          month,
-          cohort: 'housebound',
-          dimension: 'status',
-          category: 'Housebound',
-          count: Math.round(totalHousebound),
-          denominator: null,
-          sourceFile: filename,
-        });
-      }
-      break;
       
-    case 'eol':
-    case 'end_of_life':
-      // Single dimension: status
-      let totalEol = 0;
-      for (const section of sections) {
-        for (const row of section.rows) {
-          totalEol += row.value;
+      for (const r of sec.rows) {
+        add(dim, r.label, r.value);
+      }
+    }
+  } else if (cohort === 'age_bands') {
+    const ageSec = normSections.find(s => s.section.includes('age'));
+    if (ageSec) {
+      for (const r of ageSec.rows) {
+        add('age_band', r.label, r.value);
+      }
+    }
+  } else {
+    // Single-total style cohorts (housebound, eol, care_home, ld, veterans, etc.)
+    // Find the first section where a known synonym matches; if none, take section whose name includes cohort name
+    let chosen: Section | null = null;
+    const secByName = normSections.find(s => s.section.includes(cohort.replace('_', ' ')));
+    if (secByName) chosen = secByName;
+    if (!chosen) chosen = normSections.find(s => matchTotal(s, cohort) !== null) || null;
+    
+    if (chosen) {
+      const m = matchTotal(chosen, cohort);
+      if (m !== null) {
+        // Store a single total row
+        add('status', 'total', m);
+      } else {
+        // Fallback: if section only has one numeric row, treat it as total
+        if (chosen.rows.length === 1) {
+          add('status', 'total', chosen.rows[0].value);
         }
       }
-      if (totalEol > 0) {
-        facts.push({
-          orgId,
-          ods,
-          month,
-          cohort: 'eol',
-          dimension: 'status',
-          category: 'End of Life',
-          count: Math.round(totalEol),
-          denominator: null,
-          sourceFile: filename,
-        });
-      }
-      break;
       
-    case 'care_home':
-    case 'care home':
-      // Dimension: residency or care_home
-      for (const section of sections) {
-        for (const row of section.rows) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'care_home',
-            dimension: 'residency',
-            category: normaliseLabel(row.label),
-            count: Math.round(row.value),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
-      // If no specific rows, add total
-      if (facts.length === 0) {
-        let total = 0;
-        for (const section of sections) {
-          for (const row of section.rows) {
-            total += row.value;
+      // Additionally, if this file contains sub-breakdowns (e.g., statuses), ingest them too
+      if (chosen.rows.length > 1) {
+        for (const r of chosen.rows) {
+          const lab = normaliseLabel(r.label);
+          // Skip the total itself and population count
+          if (lab === 'total' || lab.includes('population count') || lab.includes('list size')) {
+            continue;
           }
-        }
-        if (total > 0) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'care_home',
-            dimension: 'residency',
-            category: 'Care home resident',
-            count: Math.round(total),
-            denominator: null,
-            sourceFile: filename,
-          });
+          add('status', r.label, r.value);
         }
       }
-      break;
-      
-    case 'ld':
-    case 'learning_disability':
-      // Single dimension: status
-      let totalLd = 0;
-      for (const section of sections) {
-        for (const row of section.rows) {
-          totalLd += row.value;
-        }
-      }
-      if (totalLd > 0) {
-        facts.push({
-          orgId,
-          ods,
-          month,
-          cohort: 'ld',
-          dimension: 'status',
-          category: 'LD register',
-          count: Math.round(totalLd),
-          denominator: null,
-          sourceFile: filename,
-        });
-      }
-      break;
-      
-    case 'veterans':
-      // Single dimension: status
-      for (const section of sections) {
-        for (const row of section.rows) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'veterans',
-            dimension: 'status',
-            category: normaliseLabel(row.label),
-            count: Math.round(row.value),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
-      // If no rows, try total
-      if (facts.length === 0) {
-        let total = 0;
-        for (const section of sections) {
-          for (const row of section.rows) {
-            total += row.value;
-          }
-        }
-        if (total > 0) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'veterans',
-            dimension: 'status',
-            category: 'Veteran',
-            count: Math.round(total),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
-      break;
-      
-    case 'ais':
-    case 'accessible_information':
-      // Multiple possible dimensions
-      for (const section of sections) {
-        const sectionLower = section.section.toLowerCase();
-        let dimension = 'communication_need'; // default
-        
-        if (sectionLower.includes('communication')) {
-          dimension = 'communication_need';
-        } else if (sectionLower.includes('format')) {
-          dimension = 'format_need';
-        } else if (sectionLower.includes('interpreter')) {
-          dimension = 'interpreter';
-        } else if (sectionLower.includes('adjustment')) {
-          dimension = 'adjustment_type';
-        }
-        
-        for (const row of section.rows) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'ais',
-            dimension,
-            category: normaliseLabel(row.label),
-            count: Math.round(row.value),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
-      break;
-      
-    case 'language_not_english':
-    case 'language':
-      // Dimension: language_status or language
-      for (const section of sections) {
-        const sectionLower = section.section.toLowerCase();
-        
-        // If section lists specific languages
-        if (sectionLower.includes('language') && section.rows.length > 1) {
-          for (const row of section.rows) {
-            facts.push({
-              orgId,
-              ods,
-              month,
-              cohort: 'language_not_english',
-              dimension: 'language',
-              category: normaliseLabel(row.label),
-              count: Math.round(row.value),
-              denominator: null,
-              sourceFile: filename,
-            });
-          }
-        } else {
-          // General "main language not English"
-          let total = 0;
-          for (const row of section.rows) {
-            total += row.value;
-          }
-          if (total > 0) {
-            facts.push({
-              orgId,
-              ods,
-              month,
-              cohort: 'language_not_english',
-              dimension: 'language_status',
-              category: 'Main language not English',
-              count: Math.round(total),
-              denominator: null,
-              sourceFile: filename,
-            });
-          }
-        }
-      }
-      break;
-      
-    case 'wheelchair':
-      // Single dimension: status
-      let totalWheelchair = 0;
-      for (const section of sections) {
-        for (const row of section.rows) {
-          totalWheelchair += row.value;
-        }
-      }
-      if (totalWheelchair > 0) {
-        facts.push({
-          orgId,
-          ods,
-          month,
-          cohort: 'wheelchair',
-          dimension: 'status',
-          category: 'Wheelchair user',
-          count: Math.round(totalWheelchair),
-          denominator: null,
-          sourceFile: filename,
-        });
-      }
-      break;
-      
-    case 'homeless':
-    case 'homelessness':
-      // Dimension: status
-      for (const section of sections) {
-        for (const row of section.rows) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'homeless',
-            dimension: 'status',
-            category: normaliseLabel(row.label),
-            count: Math.round(row.value),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
-      // If no rows, try total
-      if (facts.length === 0) {
-        let total = 0;
-        for (const section of sections) {
-          for (const row of section.rows) {
-            total += row.value;
-          }
-        }
-        if (total > 0) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'homeless',
-            dimension: 'status',
-            category: 'Homeless',
-            count: Math.round(total),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
-      break;
-      
-    case 'asylum_refugee':
-    case 'asylum':
-    case 'refugee':
-      // Dimension: status
-      for (const section of sections) {
-        for (const row of section.rows) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'asylum_refugee',
-            dimension: 'status',
-            category: normaliseLabel(row.label),
-            count: Math.round(row.value),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
-      // If no rows, try total
-      if (facts.length === 0) {
-        let total = 0;
-        for (const section of sections) {
-          for (const row of section.rows) {
-            total += row.value;
-          }
-        }
-        if (total > 0) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort: 'asylum_refugee',
-            dimension: 'status',
-            category: 'Asylum seeker / Refugee',
-            count: Math.round(total),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
-      break;
-      
-    case 'age_bands':
-      // Dimension: age_band (and possibly sex if available)
-      for (const section of sections) {
-        const sectionLower = section.section.toLowerCase();
-        
-        // Check if this section has sex breakdown
-        if (sectionLower.includes('male') || sectionLower.includes('female')) {
-          const sex = sectionLower.includes('female') ? 'F' : 'M';
-          
-          for (const row of section.rows) {
-            facts.push({
-              orgId,
-              ods,
-              month,
-              cohort: 'age_bands',
-              dimension: 'age_band',
-              category: `${sex}:${normaliseLabel(row.label)}`,
-              count: Math.round(row.value),
-              denominator: null,
-              sourceFile: filename,
-            });
-          }
-        } else {
-          // No sex breakdown
-          for (const row of section.rows) {
-            facts.push({
-              orgId,
-              ods,
-              month,
-              cohort: 'age_bands',
-              dimension: 'age_band',
-              category: normaliseLabel(row.label),
-              count: Math.round(row.value),
-              denominator: null,
-              sourceFile: filename,
-            });
-          }
-        }
-      }
-      break;
-      
-    default:
-      // Generic fallback: use status dimension
-      for (const section of sections) {
-        for (const row of section.rows) {
-          facts.push({
-            orgId,
-            ods,
-            month,
-            cohort,
-            dimension: 'status',
-            category: normaliseLabel(row.label),
-            count: Math.round(row.value),
-            denominator: null,
-            sourceFile: filename,
-          });
-        }
-      }
+    }
   }
   
   return facts;
