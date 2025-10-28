@@ -5,7 +5,7 @@ import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema,
 import { scanAndImport } from "./lib/ingest";
 import { getWorkforceDetailed, getWorkforceHigh, getWorkforceIndividual } from "./lib/workforce";
 import { getOdsPractice, searchOdsPractices, getActivePractices } from "./lib/ods";
-import { detectMonthFromText, detectMonthFromFilename, parseArdensSections, mapToFacts, extractDenominator } from "./lib/ardens";
+import { detectMonthFromText, detectMonthFromFilename, parseArdensSections, mapToFacts, extractDenominator, pickPositiveCount } from "./lib/ardens";
 import { fromZodError } from "zod-validation-error";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -1978,12 +1978,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       for (const cohortName of cohortNames) {
         if (month) {
-          // Sum counts for this cohort/month
-          // Exclude __meta__ dimension and population count categories
-          const result = await db.select({
-            total: sqlDrizzle<number>`SUM(${cohortFacts.count})::int`,
-            lastUpdated: sqlDrizzle<Date>`MAX(${cohortFacts.importedAt})`,
-            denominator: sqlDrizzle<number>`MAX(${cohortFacts.denominator})::int`,
+          // Fetch all facts for this cohort/month (excluding meta/population)
+          const allFacts = await db.select({
+            dimension: cohortFacts.dimension,
+            category: cohortFacts.category,
+            count: cohortFacts.count,
+            denominator: cohortFacts.denominator,
+            importedAt: cohortFacts.importedAt,
           })
           .from(cohortFacts)
           .where(
@@ -1997,17 +1998,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
             )
           );
 
-          if (result.length > 0 && result[0].total) {
-            const count = result[0].total;
-            const denom = result[0].denominator;
+          if (allFacts.length > 0) {
+            // Use pickPositiveCount to get correct total (excludes negative rows)
+            const count = pickPositiveCount(cohortName, allFacts);
+            
+            // Get denominator and lastUpdated from facts
+            const denom = allFacts.find(f => f.denominator)?.denominator || null;
+            const lastUpdated = allFacts.reduce((latest, f) => 
+              !latest || f.importedAt > latest ? f.importedAt : latest, 
+              null as Date | null
+            );
+            
             const per1000 = denom ? Math.round((count / denom) * 1000) : null;
             
             cohortSummaries[cohortName] = {
               count,
               per1000,
-              lastUpdated: result[0].lastUpdated,
+              lastUpdated,
               month,
-              hasData: true,
+              hasData: count > 0,
             };
           } else {
             // No data for this cohort
