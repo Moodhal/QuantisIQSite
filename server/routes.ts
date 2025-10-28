@@ -2713,6 +2713,142 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================================
+  // CAPABILITIES & DISPOSITIONS CATALOG API
+  // ============================================================================
+
+  // GET /api/catalog/capabilities - Return all capabilities
+  app.get("/api/catalog/capabilities", async (req, res) => {
+    try {
+      const caps = await storage.getAllCapabilities();
+      res.json(caps);
+    } catch (error) {
+      console.error('Get capabilities error:', error);
+      res.status(500).json({ error: 'Failed to fetch capabilities' });
+    }
+  });
+
+  // GET /api/catalog/dispositions - Return dispositions with their required capabilities
+  app.get("/api/catalog/dispositions", async (req, res) => {
+    try {
+      const disps = await storage.getAllDispositionsWithRequirements();
+      res.json(disps);
+    } catch (error) {
+      console.error('Get dispositions error:', error);
+      res.status(500).json({ error: 'Failed to fetch dispositions' });
+    }
+  });
+
+  // GET /api/coverage/dispositions - Return disposition coverage analysis
+  app.get("/api/coverage/dispositions", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { siteId, team, role } = req.query;
+
+      const coverage = await storage.getDispositionCoverage(
+        user.orgId,
+        siteId as string | undefined,
+        team as string | undefined,
+        role as string | undefined
+      );
+
+      res.json(coverage);
+    } catch (error) {
+      console.error('Get coverage error:', error);
+      res.status(500).json({ error: 'Failed to fetch coverage' });
+    }
+  });
+
+  // POST /api/staff - Create a new staff member
+  app.post("/api/staff", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      // Explicitly pick allowed fields to prevent orgId override
+      const { fullName, roleCode, siteId, tags, active } = req.body;
+      
+      const staffData = {
+        orgId: user.orgId, // Always use authenticated user's orgId
+        fullName,
+        roleCode,
+        siteId,
+        tags: tags || [],
+        active: active !== undefined ? active : true,
+      };
+
+      const newStaff = await storage.createStaff(staffData);
+      res.status(201).json(newStaff);
+    } catch (error) {
+      console.error('Create staff error:', error);
+      res.status(500).json({ error: 'Failed to create staff member' });
+    }
+  });
+
+  // POST /api/staff/:id/capabilities - Set capabilities for a staff member
+  app.post("/api/staff/:id/capabilities", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const staffId = parseInt(req.params.id);
+      const { capabilityId, level, authorised, notes } = req.body;
+
+      const capability = await storage.setStaffCapability({
+        staffId,
+        capabilityId,
+        level,
+        authorised,
+        notes,
+      });
+
+      res.json(capability);
+    } catch (error) {
+      console.error('Set staff capability error:', error);
+      res.status(500).json({ error: 'Failed to set capability' });
+    }
+  });
+
+  // GET /api/staff - Get all staff for organization
+  app.get("/api/staff", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const staffList = await storage.getAllStaff(user.orgId);
+      res.json(staffList);
+    } catch (error) {
+      console.error('Get staff error:', error);
+      res.status(500).json({ error: 'Failed to fetch staff' });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

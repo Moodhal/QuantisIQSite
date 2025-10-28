@@ -665,6 +665,58 @@ export const staffResponsibilities = pgTable("staff_responsibilities", {
   notes: text("notes"),
 });
 
+// ============================================================================
+// CAPABILITIES & DISPOSITIONS CATALOG
+// ============================================================================
+
+export const staff = pgTable("staff", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  fullName: text("full_name").notNull(),
+  roleCode: text("role_code").notNull(),
+  siteId: text("site_id"),
+  tags: text("tags").array().notNull().default(sql`ARRAY[]::text[]`),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const capabilities = pgTable("capabilities", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  code: text("code").notNull().unique(),
+  label: text("label").notNull(),
+  category: text("category").notNull(),
+  roleTags: text("role_tags").array().notNull().default(sql`ARRAY[]::text[]`),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const dispositions = pgTable("dispositions", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  code: text("code").notNull().unique(),
+  label: text("label").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const dispositionCapabilities = pgTable("disposition_capabilities", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  dispositionId: integer("disposition_id").notNull().references(() => dispositions.id, { onDelete: 'cascade' }),
+  capabilityId: integer("capability_id").notNull().references(() => capabilities.id, { onDelete: 'cascade' }),
+}, (table) => ({
+  uniqueDispositionCapability: sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_disposition_capability ON ${table} (disposition_id, capability_id)`,
+}));
+
+export const staffCapabilities = pgTable("staff_capabilities", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  staffId: integer("staff_id").notNull().references(() => staff.id, { onDelete: 'cascade' }),
+  capabilityId: integer("capability_id").notNull().references(() => capabilities.id, { onDelete: 'cascade' }),
+  level: integer("level").notNull().default(0),
+  authorised: boolean("authorised"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  uniqueStaffCapability: sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_staff_capability ON ${table} (staff_id, capability_id)`,
+}));
+
 export type Org = typeof orgs.$inferSelect;
 export type Site = typeof sites.$inferSelect;
 export type PlatformUser = typeof platformUsers.$inferSelect;
@@ -745,3 +797,23 @@ export const insertStaffResponsibilitySchema = createInsertSchema(staffResponsib
 export type InsertStaffMember = z.infer<typeof insertStaffMemberSchema>;
 export type InsertStaffSkill = z.infer<typeof insertStaffSkillSchema>;
 export type InsertStaffResponsibility = z.infer<typeof insertStaffResponsibilitySchema>;
+
+// Capabilities & Dispositions Catalog types
+export type Staff = typeof staff.$inferSelect;
+export type Capability = typeof capabilities.$inferSelect;
+export type Disposition = typeof dispositions.$inferSelect;
+export type DispositionCapability = typeof dispositionCapabilities.$inferSelect;
+export type StaffCapability = typeof staffCapabilities.$inferSelect;
+
+// Capabilities & Dispositions Catalog insert schemas
+export const insertStaffSchema = createInsertSchema(staff).omit({ id: true, createdAt: true });
+export const insertCapabilitySchema = createInsertSchema(capabilities).omit({ id: true, createdAt: true });
+export const insertDispositionSchema = createInsertSchema(dispositions).omit({ id: true, createdAt: true });
+export const insertDispositionCapabilitySchema = createInsertSchema(dispositionCapabilities).omit({ id: true });
+export const insertStaffCapabilitySchema = createInsertSchema(staffCapabilities).omit({ id: true, createdAt: true, updatedAt: true });
+
+export type InsertStaff = z.infer<typeof insertStaffSchema>;
+export type InsertCapability = z.infer<typeof insertCapabilitySchema>;
+export type InsertDisposition = z.infer<typeof insertDispositionSchema>;
+export type InsertDispositionCapability = z.infer<typeof insertDispositionCapabilitySchema>;
+export type InsertStaffCapability = z.infer<typeof insertStaffCapabilitySchema>;

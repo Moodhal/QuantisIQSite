@@ -1,0 +1,701 @@
+{
+  "generated_on": "2025-10-28",
+  "capabilities": [
+    {
+      "code": "care_nav_signposting",
+      "label": "Care navigation & signposting",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "care_navigation"
+      ]
+    },
+    {
+      "code": "appt_rules_apply",
+      "label": "Apply appointment rules (urgent/routine/right clinician)",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "care_navigation"
+      ]
+    },
+    {
+      "code": "id_proxy_requests",
+      "label": "ID checks & proxy/NHS App linkage",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "care_navigation"
+      ]
+    },
+    {
+      "code": "queue_telephony_handle",
+      "label": "Manage telephony queues & callbacks",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "call_handler"
+      ]
+    },
+    {
+      "code": "online_request_submit",
+      "label": "Submit online request on behalf of patient",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "call_handler"
+      ]
+    },
+    {
+      "code": "accessibility_flags_capture",
+      "label": "Record accessibility/interpreter/carer flags",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "care_navigation"
+      ]
+    },
+    {
+      "code": "cpcs_referral",
+      "label": "Pharmacy First (CPCS) referral",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "call_handler",
+        "admin_recalls"
+      ]
+    },
+    {
+      "code": "fitnote_simple_admin",
+      "label": "Simple fit note admin rules",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "call_handler"
+      ]
+    },
+    {
+      "code": "simple_rx_admin",
+      "label": "Simple repeat prescribing admin",
+      "category": "Reception/Care Navigation",
+      "role_tags": [
+        "reception",
+        "call_handler",
+        "admin_docs"
+      ]
+    },
+    {
+      "code": "red_flag_detection_basic",
+      "label": "Recognise red flags & escalate",
+      "category": "Call Handling",
+      "role_tags": [
+        "call_handler",
+        "reception"
+      ]
+    },
+    {
+      "code": "demand_categorise",
+      "label": "Categorise demand (same-day/routine/admin)",
+      "category": "Call Handling",
+      "role_tags": [
+        "call_handler",
+        "reception"
+      ]
+    },
+    {
+      "code": "doc_routing_rules",
+      "label": "Document routing rules",
+      "category": "Admin: Docs/Results",
+      "role_tags": [
+        "admin_docs"
+      ]
+    },
+    {
+      "code": "templates_filing",
+      "label": "Template use & coding conventions",
+      "category": "Admin: Docs/Results",
+      "role_tags": [
+        "admin_docs"
+      ]
+    },
+    {
+      "code": "results_admin_pathways",
+      "label": "Results admin pathways & recalls",
+      "category": "Admin: Docs/Results",
+      "role_tags": [
+        "admin_docs"
+      ]
+    },
+    {
+      "code": "backlog_clear_ops",
+      "label": "Safe backlog burn-down process",
+      "category": "Admin: Docs/Results",
+      "role_tags": [
+        "admin_docs"
+      ]
+    },
+    {
+      "code": "recall_list_build",
+      "label": "Build recall lists (LTC/cancer/imms)",
+      "category": "Admin: Recalls/Population Health",
+      "role_tags": [
+        "admin_recalls"
+      ]
+    },
+    {
+      "code": "batch_messaging_send",
+      "label": "Batch messaging with templates & exclusions",
+      "category": "Admin: Recalls/Population Health",
+      "role_tags": [
+        "admin_recalls"
+      ]
+    },
+    {
+      "code": "ooa_barriers_process",
+      "label": "OOA barriers & alternative site process",
+      "category": "Admin: Recalls/Population Health",
+      "role_tags": [
+        "admin_recalls"
+      ]
+    },
+    {
+      "code": "qof_register_housekeeping",
+      "label": "QOF register housekeeping & exceptions",
+      "category": "Admin: Recalls/Population Health",
+      "role_tags": [
+        "admin_recalls",
+        "ops_digital"
+      ]
+    },
+    {
+      "code": "ehr_search_reports",
+      "label": "EHR searches & reports",
+      "category": "Operations/Digital Admin",
+      "role_tags": [
+        "ops_digital"
+      ]
+    },
+    {
+      "code": "ehr_template_build",
+      "label": "EHR template/build maintenance",
+      "category": "Operations/Digital Admin",
+      "role_tags": [
+        "ops_digital"
+      ]
+    },
+    {
+      "code": "portal_admin",
+      "label": "Portal user/role administration (telephony/OC/etc.)",
+      "category": "Operations/Digital Admin",
+      "role_tags": [
+        "ops_digital"
+      ]
+    },
+    {
+      "code": "dashboard_refresh_share",
+      "label": "Refresh & share performance dashboards",
+      "category": "Operations/Digital Admin",
+      "role_tags": [
+        "ops_digital"
+      ]
+    },
+    {
+      "code": "release_go_live_checklist",
+      "label": "Release/go-live checklist execution",
+      "category": "Operations/Digital Admin",
+      "role_tags": [
+        "ops_digital"
+      ]
+    },
+    {
+      "code": "hazard_log_maintain",
+      "label": "Maintain hazard/risk log (DX scope)",
+      "category": "Operations/Digital Admin",
+      "role_tags": [
+        "ops_digital"
+      ]
+    },
+    {
+      "code": "triage_clinical_decision",
+      "label": "Clinical triage decision-making",
+      "category": "GP: General",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "acute_minor_illness_clinics",
+      "label": "Acute minor illness clinics",
+      "category": "GP: General",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "complex_multimorbidity_management",
+      "label": "Complex multimorbidity management",
+      "category": "GP: General",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "results_actioning_complex",
+      "label": "Action complex results & med changes",
+      "category": "GP: General",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "supervise_pa_anp",
+      "label": "Supervise PA/ANP/ACP",
+      "category": "GP: General",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "minor_surgery_excisions",
+      "label": "Minor surgery (excisions)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "joint_injections",
+      "label": "Joint injections",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "coil_fitting",
+      "label": "Coil fitting (LARC)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "implant_insertion_removal",
+      "label": "Implant insertion/removal (LARC)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "dermatology_si",
+      "label": "Dermatology (special interest)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "women_health_si",
+      "label": "Women\u2019s health (SI)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "mens_health_si",
+      "label": "Men\u2019s health (SI)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "mental_health_si",
+      "label": "Mental health (SI)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "paediatrics_si",
+      "label": "Paediatrics (SI)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "geriatrics_frailty_si",
+      "label": "Geriatrics & frailty (SI)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "palliative_care_si",
+      "label": "Palliative care (SI)",
+      "category": "GP: Procedures/SI",
+      "role_tags": [
+        "gp"
+      ]
+    },
+    {
+      "code": "triage_minor_illness",
+      "label": "Triage minor illness",
+      "category": "ANP/ACP/PA",
+      "role_tags": [
+        "anp_acp_pa"
+      ]
+    },
+    {
+      "code": "urgent_same_day_clinics",
+      "label": "Urgent same-day clinics",
+      "category": "ANP/ACP/PA",
+      "role_tags": [
+        "anp_acp_pa"
+      ]
+    },
+    {
+      "code": "chronic_review_protocolised",
+      "label": "Chronic disease review (protocolised)",
+      "category": "ANP/ACP/PA",
+      "role_tags": [
+        "anp_acp_pa"
+      ]
+    },
+    {
+      "code": "home_visits",
+      "label": "Home visits (within scope)",
+      "category": "ANP/ACP/PA",
+      "role_tags": [
+        "anp_acp_pa",
+        "paramedic"
+      ]
+    },
+    {
+      "code": "pa_supervised_prescribing",
+      "label": "PA supervised prescribing (under GP)",
+      "category": "ANP/ACP/PA",
+      "role_tags": [
+        "anp_acp_pa"
+      ]
+    },
+    {
+      "code": "meds_review_smr",
+      "label": "Medication review (SMR)",
+      "category": "Clinical Pharmacist",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "repeat_prescribing_protocols",
+      "label": "Repeat prescribing protocols",
+      "category": "Clinical Pharmacist",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "antibiotic_stewardship",
+      "label": "Antibiotic stewardship",
+      "category": "Clinical Pharmacist",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "results_meds_monitoring",
+      "label": "Results & medicines monitoring (e.g., DOAC)",
+      "category": "Clinical Pharmacist",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "meds_safety_dozing_switches",
+      "label": "Medicine safety & formulary switches",
+      "category": "Clinical Pharmacist",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "prescribing_ip",
+      "label": "Independent prescribing (authorised)",
+      "category": "Clinical Pharmacist",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "diabetes_titration_protocol",
+      "label": "Diabetes titration (protocolised)",
+      "category": "Clinical Pharmacist \u2013 Condition",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "hypertension_titration_protocol",
+      "label": "Hypertension titration (protocolised)",
+      "category": "Clinical Pharmacist \u2013 Condition",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "asthma_inhaler_review_switching",
+      "label": "Asthma inhaler review/switching",
+      "category": "Clinical Pharmacist \u2013 Condition",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "copd_inhaler_review_switching",
+      "label": "COPD inhaler review/switching",
+      "category": "Clinical Pharmacist \u2013 Condition",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "af_anticoagulation_protocol",
+      "label": "Atrial fibrillation anticoagulation protocol",
+      "category": "Clinical Pharmacist \u2013 Condition",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "lipids_optimisation_protocol",
+      "label": "Lipids optimisation protocol",
+      "category": "Clinical Pharmacist \u2013 Condition",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "thyroid_monitoring_protocol",
+      "label": "Thyroid function monitoring protocol",
+      "category": "Clinical Pharmacist \u2013 Condition",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "ckd_meds_optimisation",
+      "label": "CKD medicines optimisation",
+      "category": "Clinical Pharmacist \u2013 Condition",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "smr_clinic_run",
+      "label": "Run SMR clinic",
+      "category": "Clinical Pharmacist \u2013 Service",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "polypharmacy_case_finding",
+      "label": "Polypharmacy case finding",
+      "category": "Clinical Pharmacist \u2013 Service",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "care_home_meds_rounds",
+      "label": "Care home medicines rounds",
+      "category": "Clinical Pharmacist \u2013 Service",
+      "role_tags": [
+        "clinical_pharmacist"
+      ]
+    },
+    {
+      "code": "home_visits_urgent",
+      "label": "Urgent home visits",
+      "category": "Paramedic",
+      "role_tags": [
+        "paramedic"
+      ]
+    },
+    {
+      "code": "minor_injury_management",
+      "label": "Minor injury management",
+      "category": "Paramedic",
+      "role_tags": [
+        "paramedic"
+      ]
+    },
+    {
+      "code": "triage_paramedic_minor_illness",
+      "label": "Triage minor illness (paramedic scope)",
+      "category": "Paramedic",
+      "role_tags": [
+        "paramedic"
+      ]
+    },
+    {
+      "code": "escalation_to_gp_rules",
+      "label": "Escalation rules to GP",
+      "category": "Paramedic",
+      "role_tags": [
+        "paramedic"
+      ]
+    },
+    {
+      "code": "imms_child",
+      "label": "Childhood immunisations",
+      "category": "Practice Nurse",
+      "role_tags": [
+        "practice_nurse"
+      ]
+    },
+    {
+      "code": "imms_adult_flu_pneumo",
+      "label": "Adult flu/pneumo immunisations",
+      "category": "Practice Nurse",
+      "role_tags": [
+        "practice_nurse"
+      ]
+    },
+    {
+      "code": "imms_travel_pgds",
+      "label": "Travel immunisations (PGDs)",
+      "category": "Practice Nurse",
+      "role_tags": [
+        "practice_nurse"
+      ]
+    },
+    {
+      "code": "asthma_ltc_review",
+      "label": "Asthma review",
+      "category": "Practice Nurse",
+      "role_tags": [
+        "practice_nurse"
+      ]
+    },
+    {
+      "code": "copd_ltc_review",
+      "label": "COPD review",
+      "category": "Practice Nurse",
+      "role_tags": [
+        "practice_nurse"
+      ]
+    },
+    {
+      "code": "wound_care_dressing",
+      "label": "Wound care & dressings",
+      "category": "Practice Nurse",
+      "role_tags": [
+        "practice_nurse"
+      ]
+    },
+    {
+      "code": "smears_cervical",
+      "label": "Cervical screening (smears)",
+      "category": "Practice Nurse",
+      "role_tags": [
+        "practice_nurse"
+      ]
+    },
+    {
+      "code": "venepuncture",
+      "label": "Venepuncture",
+      "category": "HCA/Phlebotomist",
+      "role_tags": [
+        "hca",
+        "phlebotomist"
+      ]
+    },
+    {
+      "code": "bp_ecg_measure",
+      "label": "Blood pressure & ECG measurement",
+      "category": "HCA/Phlebotomist",
+      "role_tags": [
+        "hca"
+      ]
+    },
+    {
+      "code": "diabetes_foot_check",
+      "label": "Diabetic foot check",
+      "category": "HCA/Phlebotomist",
+      "role_tags": [
+        "hca"
+      ]
+    },
+    {
+      "code": "anthropometrics_bmi",
+      "label": "Anthropometrics & BMI",
+      "category": "HCA/Phlebotomist",
+      "role_tags": [
+        "hca"
+      ]
+    },
+    {
+      "code": "nhs_health_check_support",
+      "label": "NHS Health Check support",
+      "category": "HCA/Phlebotomist",
+      "role_tags": [
+        "hca"
+      ]
+    },
+    {
+      "code": "msk_first_contact",
+      "label": "MSK first contact assessment",
+      "category": "FCP (MSK)",
+      "role_tags": [
+        "fcp_msk"
+      ]
+    },
+    {
+      "code": "msk_stratify_refer",
+      "label": "Stratify & refer to MSK pathways",
+      "category": "FCP (MSK)",
+      "role_tags": [
+        "fcp_msk"
+      ]
+    },
+    {
+      "code": "mh_assessment_brief",
+      "label": "Brief MH assessment & signposting",
+      "category": "Mental Health Practitioner",
+      "role_tags": [
+        "mh_practitioner"
+      ]
+    },
+    {
+      "code": "mh_crisis_escalation",
+      "label": "MH crisis escalation & safety net",
+      "category": "Mental Health Practitioner",
+      "role_tags": [
+        "mh_practitioner"
+      ]
+    },
+    {
+      "code": "sp_assessment_signpost",
+      "label": "SP assessment & signposting",
+      "category": "Social Prescriber",
+      "role_tags": [
+        "social_prescriber"
+      ]
+    },
+    {
+      "code": "sp_link_worker_networks",
+      "label": "Link worker\u2014community networks",
+      "category": "Social Prescriber",
+      "role_tags": [
+        "social_prescriber"
+      ]
+    }
+  ]
+}

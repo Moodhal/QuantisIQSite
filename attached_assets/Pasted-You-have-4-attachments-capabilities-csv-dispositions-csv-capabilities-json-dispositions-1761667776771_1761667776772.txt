@@ -1,0 +1,135 @@
+You have 4 attachments:
+- capabilities.csv
+- dispositions.csv
+- capabilities.json
+- dispositions.json
+
+Goal: Wire a vendor-agnostic People & Roles system with a Capabilities Matrix and a Dispositions Coverage view.
+
+Do the following tasks end-to-end:
+
+A) File placement
+1) Create a /seed/ folder in the repo.
+2) Save the attached JSON files to:
+/seed/capabilities.json
+/seed/dispositions.json
+3) Also save the CSVs to:
+/seed/capabilities.csv
+/seed/dispositions.csv
+
+B) Database & models (use Prisma + SQLite, or Prisma + Postgres if already configured)
+Add/extend Prisma schema with these models (keep existing ones; don’t break them):
+model Staff {
+  id            Int      @id @default(autoincrement())
+  fullName      String
+  roleCode      String
+  siteId        String?
+  tags          String[]
+  active        Boolean  @default(true)
+  StaffCapability StaffCapability[]
+}
+
+model Capability {
+  id        Int     @id @default(autoincrement())
+  code      String  @unique
+  label     String
+  category  String
+  roleTags  String[]
+  DispositionCapability DispositionCapability[]
+  StaffCapability StaffCapability[]
+}
+
+model Disposition {
+  id        Int     @id @default(autoincrement())
+  code      String  @unique
+  label     String
+  DispositionCapability DispositionCapability[]
+}
+
+model DispositionCapability {
+  id             Int @id @default(autoincrement())
+  dispositionId  Int
+  capabilityId   Int
+  disposition    Disposition @relation(fields: [dispositionId], references: [id])
+  capability     Capability  @relation(fields: [capabilityId], references: [id])
+  @@unique([dispositionId, capabilityId])
+}
+
+model StaffCapability {
+  id             Int @id @default(autoincrement())
+  staffId        Int
+  capabilityId   Int
+  level          Int      // 0/1/2
+  authorised     Boolean? // optional: e.g., IP/PGD
+  notes          String?
+  staff          Staff     @relation(fields: [staffId], references: [id])
+  capability     Capability @relation(fields: [capabilityId], references: [id])
+  @@unique([staffId, capabilityId])
+}
+
+Run: npx prisma generate && npx prisma migrate dev -n "people_roles_catalogue"
+
+C) Seeding
+Create a script (TypeScript if repo uses TS) at scripts/seedCatalog.ts that:
+- Reads /seed/capabilities.json and /seed/dispositions.json
+- Upserts Capability rows by code
+- Upserts Disposition rows by code
+- Creates DispositionCapability links per "requires" arrays
+Expose an npm script "seed:catalog" that runs it:
+  "seed:catalog": "ts-node scripts/seedCatalog.ts"   (or node if JS)
+
+Run it once after migrate.
+
+D) API routes (Next.js API or Express—match the existing stack)
+Create endpoints:
+
+GET /api/catalog/capabilities
+→ returns [{code,label,category,roleTags}]
+
+GET /api/catalog/dispositions
+→ returns [{code,label,requires: [capabilityCode,...]}]
+
+GET /api/coverage/dispositions?siteId=&team=&role=
+→ For each disposition, return:
+   {
+     code, label,
+     covered: boolean,
+     missingCapabilities: [capabilityCode,...],
+     coveringStaff: [ {staffId, fullName, roleCode} ]
+   }
+Coverage rule: a disposition is “covered” if there is ≥1 active staff member in the filter who has **level >= 2** for **all required capabilities** (and where applicable authorised == true). Return the list of staff who meet the full set.
+
+E) Frontend wiring (React)
+1) Create a “Capabilities Matrix” view:
+   - Rows: capabilities (group by category)
+   - Columns: staff (filtered by site/team/role/tags)
+   - Cell editor: set level 0/1/2 and authorised checkbox
+   - Persist to POST /api/staff/:id/capabilities (create or update StaffCapability)
+
+2) Create a “Dispositions Coverage” view:
+   - Rows: dispositions (from /api/catalog/dispositions)
+   - Columns: roles or staff (toggle)
+   - Cell: ✓ if covered for that role/staff, otherwise show the missing capabilities as chips
+   - Above the table: a “Gaps” panel listing dispositions not covered in current filters
+
+3) Buttons that currently do nothing:
+   - Ensure “Add Staff Member” opens a modal (name, roleCode, siteId, tags[]) and hits POST /api/staff
+   - On save, refetch staff and the matrix
+
+F) Admin import (optional but helpful)
+Add a small admin page /admin/catalog allowing:
+- Display of the loaded Capability/Disposition counts
+- A button “Re-seed from /seed/*.json” that calls a protected POST /api/admin/seedCatalog to re-run the seed script
+
+G) Acceptance checks
+- After seeding, the Capabilities Matrix loads with all codes from capabilities.json
+- I can set level 0/1/2 and authorised per staff
+- Dispositions Coverage shows ✓/gap accurately and lists which staff cover each disposition
+- Export buttons:
+  - Export routing pack (CSV): disposition → staff who cover
+  - Export SOP owners (if you already have responsibilities wired), else skip
+
+Keep code small, clean, and production-safe:
+- Use transactions in seed
+- Handle duplicates with upsert
+- Add basic error handling and toasts on the frontend

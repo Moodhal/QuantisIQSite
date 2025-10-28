@@ -1,0 +1,219 @@
+{
+  "generated_on": "2025-10-28",
+  "dispositions": [
+    {
+      "code": "disp_cpcs_pharmacy_first",
+      "label": "Pharmacy First (CPCS) referral",
+      "requires": [
+        "cpcs_referral"
+      ]
+    },
+    {
+      "code": "disp_simple_rx_admin",
+      "label": "Simple repeat prescribing admin",
+      "requires": [
+        "simple_rx_admin"
+      ]
+    },
+    {
+      "code": "disp_fitnote_admin",
+      "label": "Fit note admin",
+      "requires": [
+        "fitnote_simple_admin"
+      ]
+    },
+    {
+      "code": "disp_phlebotomy",
+      "label": "Phlebotomy clinic",
+      "requires": [
+        "venepuncture"
+      ]
+    },
+    {
+      "code": "disp_bp_ecg_measure",
+      "label": "BP/ECG measurement appointment",
+      "requires": [
+        "bp_ecg_measure"
+      ]
+    },
+    {
+      "code": "disp_nurse_child_imms",
+      "label": "Childhood immunisations",
+      "requires": [
+        "imms_child"
+      ]
+    },
+    {
+      "code": "disp_nurse_adult_imms",
+      "label": "Adult flu/pneumo immunisations",
+      "requires": [
+        "imms_adult_flu_pneumo"
+      ]
+    },
+    {
+      "code": "disp_nurse_travel_imms",
+      "label": "Travel immunisations",
+      "requires": [
+        "imms_travel_pgds"
+      ]
+    },
+    {
+      "code": "disp_nurse_wound_care",
+      "label": "Wound care/dressings",
+      "requires": [
+        "wound_care_dressing"
+      ]
+    },
+    {
+      "code": "disp_nurse_smear",
+      "label": "Cervical screening (smear)",
+      "requires": [
+        "smears_cervical"
+      ]
+    },
+    {
+      "code": "disp_hca_diabetes_foot",
+      "label": "Diabetic foot check (HCA)",
+      "requires": [
+        "diabetes_foot_check"
+      ]
+    },
+    {
+      "code": "disp_gp_same_day",
+      "label": "GP same-day clinic",
+      "requires": [
+        "triage_clinical_decision",
+        "acute_minor_illness_clinics"
+      ]
+    },
+    {
+      "code": "disp_gp_joint_injection",
+      "label": "GP joint injection clinic",
+      "requires": [
+        "joint_injections"
+      ]
+    },
+    {
+      "code": "disp_gp_minor_surgery",
+      "label": "GP minor surgery session",
+      "requires": [
+        "minor_surgery_excisions"
+      ]
+    },
+    {
+      "code": "disp_gp_larc",
+      "label": "GP LARC (coil/implant)",
+      "requires": [
+        "coil_fitting",
+        "implant_insertion_removal"
+      ]
+    },
+    {
+      "code": "disp_paramedic_home_visit",
+      "label": "Paramedic urgent home visit",
+      "requires": [
+        "home_visits_urgent"
+      ]
+    },
+    {
+      "code": "disp_paramedic_walk_in_minor_injury",
+      "label": "Paramedic minor injury clinic",
+      "requires": [
+        "minor_injury_management"
+      ]
+    },
+    {
+      "code": "disp_pharmacist_diabetes_review",
+      "label": "Pharmacist diabetes review (protocolised)",
+      "requires": [
+        "diabetes_titration_protocol"
+      ]
+    },
+    {
+      "code": "disp_pharmacist_hypertension_review",
+      "label": "Pharmacist hypertension review",
+      "requires": [
+        "hypertension_titration_protocol"
+      ]
+    },
+    {
+      "code": "disp_pharmacist_asthma_review",
+      "label": "Pharmacist asthma review/switching",
+      "requires": [
+        "asthma_inhaler_review_switching"
+      ]
+    },
+    {
+      "code": "disp_pharmacist_copd_review",
+      "label": "Pharmacist COPD review/switching",
+      "requires": [
+        "copd_inhaler_review_switching"
+      ]
+    },
+    {
+      "code": "disp_pharmacist_smr",
+      "label": "Structured Medication Review (SMR)",
+      "requires": [
+        "meds_review_smr"
+      ]
+    },
+    {
+      "code": "disp_results_admin",
+      "label": "Results admin & recall",
+      "requires": [
+        "results_admin_pathways"
+      ]
+    },
+    {
+      "code": "disp_document_routing",
+      "label": "Document routing/admin",
+      "requires": [
+        "doc_routing_rules"
+      ]
+    },
+    {
+      "code": "disp_recall_outreach",
+      "label": "Recall outreach campaign",
+      "requires": [
+        "recall_list_build",
+        "batch_messaging_send"
+      ]
+    },
+    {
+      "code": "disp_access_care_navigation",
+      "label": "Care navigation/signposting",
+      "requires": [
+        "care_nav_signposting"
+      ]
+    },
+    {
+      "code": "disp_call_handler_demand",
+      "label": "Call handler demand categorisation",
+      "requires": [
+        "demand_categorise",
+        "red_flag_detection_basic"
+      ]
+    },
+    {
+      "code": "disp_fcp_msk_assessment",
+      "label": "FCP MSK assessment",
+      "requires": [
+        "msk_first_contact"
+      ]
+    },
+    {
+      "code": "disp_mh_practitioner_assessment",
+      "label": "MH practitioner brief assessment",
+      "requires": [
+        "mh_assessment_brief"
+      ]
+    },
+    {
+      "code": "disp_social_prescribing_link",
+      "label": "Social prescribing link work",
+      "requires": [
+        "sp_assessment_signpost"
+      ]
+    }
+  ]
+}

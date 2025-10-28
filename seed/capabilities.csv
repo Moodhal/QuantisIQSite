@@ -1,0 +1,86 @@
+code,label,category,role_tags
+care_nav_signposting,Care navigation & signposting,Reception/Care Navigation,"reception,care_navigation"
+appt_rules_apply,Apply appointment rules (urgent/routine/right clinician),Reception/Care Navigation,"reception,care_navigation"
+id_proxy_requests,ID checks & proxy/NHS App linkage,Reception/Care Navigation,"reception,care_navigation"
+queue_telephony_handle,Manage telephony queues & callbacks,Reception/Care Navigation,"reception,call_handler"
+online_request_submit,Submit online request on behalf of patient,Reception/Care Navigation,"reception,call_handler"
+accessibility_flags_capture,Record accessibility/interpreter/carer flags,Reception/Care Navigation,"reception,care_navigation"
+cpcs_referral,Pharmacy First (CPCS) referral,Reception/Care Navigation,"reception,call_handler,admin_recalls"
+fitnote_simple_admin,Simple fit note admin rules,Reception/Care Navigation,"reception,call_handler"
+simple_rx_admin,Simple repeat prescribing admin,Reception/Care Navigation,"reception,call_handler,admin_docs"
+red_flag_detection_basic,Recognise red flags & escalate,Call Handling,"call_handler,reception"
+demand_categorise,Categorise demand (same-day/routine/admin),Call Handling,"call_handler,reception"
+doc_routing_rules,Document routing rules,Admin: Docs/Results,admin_docs
+templates_filing,Template use & coding conventions,Admin: Docs/Results,admin_docs
+results_admin_pathways,Results admin pathways & recalls,Admin: Docs/Results,admin_docs
+backlog_clear_ops,Safe backlog burn-down process,Admin: Docs/Results,admin_docs
+recall_list_build,Build recall lists (LTC/cancer/imms),Admin: Recalls/Population Health,admin_recalls
+batch_messaging_send,Batch messaging with templates & exclusions,Admin: Recalls/Population Health,admin_recalls
+ooa_barriers_process,OOA barriers & alternative site process,Admin: Recalls/Population Health,admin_recalls
+qof_register_housekeeping,QOF register housekeeping & exceptions,Admin: Recalls/Population Health,"admin_recalls,ops_digital"
+ehr_search_reports,EHR searches & reports,Operations/Digital Admin,ops_digital
+ehr_template_build,EHR template/build maintenance,Operations/Digital Admin,ops_digital
+portal_admin,Portal user/role administration (telephony/OC/etc.),Operations/Digital Admin,ops_digital
+dashboard_refresh_share,Refresh & share performance dashboards,Operations/Digital Admin,ops_digital
+release_go_live_checklist,Release/go-live checklist execution,Operations/Digital Admin,ops_digital
+hazard_log_maintain,Maintain hazard/risk log (DX scope),Operations/Digital Admin,ops_digital
+triage_clinical_decision,Clinical triage decision-making,GP: General,gp
+acute_minor_illness_clinics,Acute minor illness clinics,GP: General,gp
+complex_multimorbidity_management,Complex multimorbidity management,GP: General,gp
+results_actioning_complex,Action complex results & med changes,GP: General,gp
+supervise_pa_anp,Supervise PA/ANP/ACP,GP: General,gp
+minor_surgery_excisions,Minor surgery (excisions),GP: Procedures/SI,gp
+joint_injections,Joint injections,GP: Procedures/SI,gp
+coil_fitting,Coil fitting (LARC),GP: Procedures/SI,gp
+implant_insertion_removal,Implant insertion/removal (LARC),GP: Procedures/SI,gp
+dermatology_si,Dermatology (special interest),GP: Procedures/SI,gp
+women_health_si,Women’s health (SI),GP: Procedures/SI,gp
+mens_health_si,Men’s health (SI),GP: Procedures/SI,gp
+mental_health_si,Mental health (SI),GP: Procedures/SI,gp
+paediatrics_si,Paediatrics (SI),GP: Procedures/SI,gp
+geriatrics_frailty_si,Geriatrics & frailty (SI),GP: Procedures/SI,gp
+palliative_care_si,Palliative care (SI),GP: Procedures/SI,gp
+triage_minor_illness,Triage minor illness,ANP/ACP/PA,anp_acp_pa
+urgent_same_day_clinics,Urgent same-day clinics,ANP/ACP/PA,anp_acp_pa
+chronic_review_protocolised,Chronic disease review (protocolised),ANP/ACP/PA,anp_acp_pa
+home_visits,Home visits (within scope),ANP/ACP/PA,"anp_acp_pa,paramedic"
+pa_supervised_prescribing,PA supervised prescribing (under GP),ANP/ACP/PA,anp_acp_pa
+meds_review_smr,Medication review (SMR),Clinical Pharmacist,clinical_pharmacist
+repeat_prescribing_protocols,Repeat prescribing protocols,Clinical Pharmacist,clinical_pharmacist
+antibiotic_stewardship,Antibiotic stewardship,Clinical Pharmacist,clinical_pharmacist
+results_meds_monitoring,"Results & medicines monitoring (e.g., DOAC)",Clinical Pharmacist,clinical_pharmacist
+meds_safety_dozing_switches,Medicine safety & formulary switches,Clinical Pharmacist,clinical_pharmacist
+prescribing_ip,Independent prescribing (authorised),Clinical Pharmacist,clinical_pharmacist
+diabetes_titration_protocol,Diabetes titration (protocolised),Clinical Pharmacist – Condition,clinical_pharmacist
+hypertension_titration_protocol,Hypertension titration (protocolised),Clinical Pharmacist – Condition,clinical_pharmacist
+asthma_inhaler_review_switching,Asthma inhaler review/switching,Clinical Pharmacist – Condition,clinical_pharmacist
+copd_inhaler_review_switching,COPD inhaler review/switching,Clinical Pharmacist – Condition,clinical_pharmacist
+af_anticoagulation_protocol,Atrial fibrillation anticoagulation protocol,Clinical Pharmacist – Condition,clinical_pharmacist
+lipids_optimisation_protocol,Lipids optimisation protocol,Clinical Pharmacist – Condition,clinical_pharmacist
+thyroid_monitoring_protocol,Thyroid function monitoring protocol,Clinical Pharmacist – Condition,clinical_pharmacist
+ckd_meds_optimisation,CKD medicines optimisation,Clinical Pharmacist – Condition,clinical_pharmacist
+smr_clinic_run,Run SMR clinic,Clinical Pharmacist – Service,clinical_pharmacist
+polypharmacy_case_finding,Polypharmacy case finding,Clinical Pharmacist – Service,clinical_pharmacist
+care_home_meds_rounds,Care home medicines rounds,Clinical Pharmacist – Service,clinical_pharmacist
+home_visits_urgent,Urgent home visits,Paramedic,paramedic
+minor_injury_management,Minor injury management,Paramedic,paramedic
+triage_paramedic_minor_illness,Triage minor illness (paramedic scope),Paramedic,paramedic
+escalation_to_gp_rules,Escalation rules to GP,Paramedic,paramedic
+imms_child,Childhood immunisations,Practice Nurse,practice_nurse
+imms_adult_flu_pneumo,Adult flu/pneumo immunisations,Practice Nurse,practice_nurse
+imms_travel_pgds,Travel immunisations (PGDs),Practice Nurse,practice_nurse
+asthma_ltc_review,Asthma review,Practice Nurse,practice_nurse
+copd_ltc_review,COPD review,Practice Nurse,practice_nurse
+wound_care_dressing,Wound care & dressings,Practice Nurse,practice_nurse
+smears_cervical,Cervical screening (smears),Practice Nurse,practice_nurse
+venepuncture,Venepuncture,HCA/Phlebotomist,"hca,phlebotomist"
+bp_ecg_measure,Blood pressure & ECG measurement,HCA/Phlebotomist,hca
+diabetes_foot_check,Diabetic foot check,HCA/Phlebotomist,hca
+anthropometrics_bmi,Anthropometrics & BMI,HCA/Phlebotomist,hca
+nhs_health_check_support,NHS Health Check support,HCA/Phlebotomist,hca
+msk_first_contact,MSK first contact assessment,FCP (MSK),fcp_msk
+msk_stratify_refer,Stratify & refer to MSK pathways,FCP (MSK),fcp_msk
+mh_assessment_brief,Brief MH assessment & signposting,Mental Health Practitioner,mh_practitioner
+mh_crisis_escalation,MH crisis escalation & safety net,Mental Health Practitioner,mh_practitioner
+sp_assessment_signpost,SP assessment & signposting,Social Prescriber,social_prescriber
+sp_link_worker_networks,Link worker—community networks,Social Prescriber,social_prescriber

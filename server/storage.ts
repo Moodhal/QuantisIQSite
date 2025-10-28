@@ -4,12 +4,14 @@ import {
   type Site, type InsertSite, type Connector, type InsertConnector, type DataPoint, type InsertDataPoint,
   type StaffMember, type InsertStaffMember, type StaffSkill, type InsertStaffSkill,
   type StaffResponsibility, type InsertStaffResponsibility, type StaffSkillsCatalog, type StaffResponsibilitiesCatalog,
+  type Staff, type InsertStaff, type Capability, type Disposition, type StaffCapability, type InsertStaffCapability,
   users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens,
   connectors, dataPoints, baselines, dpias, dtacEvidence, safetyCases, incidents,
-  staffMembers, staffSkills, staffResponsibilities, staffSkillsCatalog, staffResponsibilitiesCatalog
+  staffMembers, staffSkills, staffResponsibilities, staffSkillsCatalog, staffResponsibilitiesCatalog,
+  staff, capabilities, dispositions, dispositionCapabilities, staffCapabilities
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, lt, isNull } from "drizzle-orm";
+import { eq, desc, and, lt, isNull, inArray } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -77,6 +79,20 @@ export interface IStorage {
   getStaffResponsibilities(memberId: string): Promise<StaffResponsibility[]>;
   upsertStaffResponsibilities(memberId: string, responsibilities: Omit<InsertStaffResponsibility, 'memberId'>[]): Promise<StaffResponsibility[]>;
   deleteStaffResponsibility(memberId: string, responsibilityKey: string): Promise<void>;
+  
+  // Capabilities & Dispositions Catalog
+  getAllCapabilities(): Promise<Capability[]>;
+  getAllDispositionsWithRequirements(): Promise<Array<Disposition & { requires: string[] }>>;
+  getDispositionCoverage(orgId: string, siteId?: string, team?: string, role?: string): Promise<Array<{
+    code: string;
+    label: string;
+    covered: boolean;
+    missingCapabilities: string[];
+    coveringStaff: Array<{ staffId: number; fullName: string; roleCode: string }>;
+  }>>;
+  getAllStaff(orgId: string): Promise<Staff[]>;
+  createStaff(staff: InsertStaff): Promise<Staff>;
+  setStaffCapability(data: InsertStaffCapability): Promise<StaffCapability>;
 }
 
 export class DbStorage implements IStorage {
@@ -385,6 +401,134 @@ export class DbStorage implements IStorage {
         eq(staffResponsibilities.memberId, memberId),
         eq(staffResponsibilities.responsibilityKey, responsibilityKey)
       ));
+  }
+
+  // Capabilities & Dispositions Catalog methods
+  async getAllCapabilities(): Promise<Capability[]> {
+    return await db.select().from(capabilities).orderBy(capabilities.category, capabilities.label);
+  }
+
+  async getAllDispositionsWithRequirements(): Promise<Array<Disposition & { requires: string[] }>> {
+    const allDispositions = await db.select().from(dispositions);
+    const result: Array<Disposition & { requires: string[] }> = [];
+
+    for (const disp of allDispositions) {
+      const links = await db.select({
+        capabilityCode: capabilities.code,
+      })
+      .from(dispositionCapabilities)
+      .innerJoin(capabilities, eq(dispositionCapabilities.capabilityId, capabilities.id))
+      .where(eq(dispositionCapabilities.dispositionId, disp.id));
+
+      result.push({
+        ...disp,
+        requires: links.map(l => l.capabilityCode),
+      });
+    }
+
+    return result;
+  }
+
+  async getDispositionCoverage(orgId: string, siteId?: string, team?: string, role?: string): Promise<Array<{
+    code: string;
+    label: string;
+    covered: boolean;
+    missingCapabilities: string[];
+    coveringStaff: Array<{ staffId: number; fullName: string; roleCode: string }>;
+  }>> {
+    // Get all dispositions with their requirements
+    const dispositionsWithReqs = await this.getAllDispositionsWithRequirements();
+    
+    // Build filter conditions for staff
+    const staffConditions: any[] = [eq(staff.orgId, orgId), eq(staff.active, true)];
+    if (siteId) staffConditions.push(eq(staff.siteId, siteId));
+    if (role) staffConditions.push(eq(staff.roleCode, role));
+    
+    let activeStaff = await db.select().from(staff).where(and(...staffConditions));
+    
+    // Filter by team using array contains if team is specified
+    if (team) {
+      activeStaff = activeStaff.filter(s => s.tags.includes(team));
+    }
+    
+    const result = [];
+    
+    for (const disp of dispositionsWithReqs) {
+      const requiredCapCodes = disp.requires;
+      const coveringStaff: Array<{ staffId: number; fullName: string; roleCode: string }> = [];
+      const missingCapabilities: string[] = [];
+      
+      // Get the capability IDs for required capabilities
+      const requiredCaps = await db.select()
+        .from(capabilities)
+        .where(inArray(capabilities.code, requiredCapCodes));
+      
+      const requiredCapIds = requiredCaps.map(c => c.id);
+      
+      // For each staff member, check if they have all required capabilities at level >= 2
+      for (const s of activeStaff) {
+        const staffCaps = await db.select()
+          .from(staffCapabilities)
+          .where(and(
+            eq(staffCapabilities.staffId, s.id),
+            inArray(staffCapabilities.capabilityId, requiredCapIds)
+          ));
+        
+        // Check if staff has ALL required capabilities at level >= 2 (and authorised if applicable)
+        const hasAllCaps = requiredCapIds.every(capId => {
+          const staffCap = staffCaps.find(sc => sc.capabilityId === capId);
+          if (!staffCap) return false;
+          if (staffCap.level < 2) return false;
+          // If authorised is set, it must be true
+          if (staffCap.authorised !== null && !staffCap.authorised) return false;
+          return true;
+        });
+        
+        if (hasAllCaps) {
+          coveringStaff.push({
+            staffId: s.id,
+            fullName: s.fullName,
+            roleCode: s.roleCode,
+          });
+        }
+      }
+      
+      // Determine missing capabilities (those not covered by at least one staff member)
+      if (coveringStaff.length === 0) {
+        missingCapabilities.push(...requiredCapCodes);
+      }
+      
+      result.push({
+        code: disp.code,
+        label: disp.label,
+        covered: coveringStaff.length > 0,
+        missingCapabilities,
+        coveringStaff,
+      });
+    }
+    
+    return result;
+  }
+
+  async getAllStaff(orgId: string): Promise<Staff[]> {
+    return await db.select().from(staff).where(eq(staff.orgId, orgId)).orderBy(staff.fullName);
+  }
+
+  async createStaff(staffData: InsertStaff): Promise<Staff> {
+    const result = await db.insert(staff).values(staffData).returning();
+    return result[0];
+  }
+
+  async setStaffCapability(data: InsertStaffCapability): Promise<StaffCapability> {
+    // Upsert: delete existing and insert new
+    await db.delete(staffCapabilities)
+      .where(and(
+        eq(staffCapabilities.staffId, data.staffId),
+        eq(staffCapabilities.capabilityId, data.capabilityId)
+      ));
+    
+    const result = await db.insert(staffCapabilities).values(data).returning();
+    return result[0];
   }
 }
 
