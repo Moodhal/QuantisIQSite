@@ -2076,7 +2076,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      // Get facts for this cohort/month
+      // Get facts for this cohort/month (exclude meta/population)
       const facts = await db.select()
         .from(cohortFacts)
         .where(
@@ -2084,7 +2084,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             eq(cohortFacts.orgId, user.orgId),
             eq(cohortFacts.ods, ods as string),
             eq(cohortFacts.cohort, cohort),
-            eq(cohortFacts.month, queryMonth)
+            eq(cohortFacts.month, queryMonth),
+            sqlDrizzle`${cohortFacts.dimension} != '__meta__'`,
+            sqlDrizzle`LOWER(${cohortFacts.category}) NOT IN ('population count', 'parent population', 'list size')`
           )
         );
 
@@ -2129,7 +2131,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const monthsCount = parseInt(months as string, 10);
 
-      // Get monthly totals
+      // Get monthly totals (exclude meta/population)
       const trends = await db.select({
         month: cohortFacts.month,
         total: sqlDrizzle<number>`SUM(${cohortFacts.count})::int`,
@@ -2139,7 +2141,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         and(
           eq(cohortFacts.orgId, user.orgId),
           eq(cohortFacts.ods, ods as string),
-          eq(cohortFacts.cohort, cohort)
+          eq(cohortFacts.cohort, cohort),
+          sqlDrizzle`${cohortFacts.dimension} != '__meta__'`,
+          sqlDrizzle`LOWER(${cohortFacts.category}) NOT IN ('population count', 'parent population', 'list size')`
         )
       )
       .groupBy(cohortFacts.month)
