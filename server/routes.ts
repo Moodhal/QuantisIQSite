@@ -1934,9 +1934,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // GET /api/cohorts/summary?ods=<code>&month=<yyyy-mm>
   // Get summary of all cohorts with count and per-1000 for tiles
+  // Auto-selects latest month if not provided
+  // Excludes __meta__ and population count facts from aggregation
   app.get("/api/cohorts/summary", authMiddleware, async (req: any, res) => {
     try {
-      const { ods, month } = req.query;
+      const { ods } = req.query;
+      let { month } = req.query;
 
       if (!ods) {
         return res.status(400).json({ error: 'Missing ods parameter' });
@@ -1947,9 +1950,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: 'No organization assigned' });
       }
 
-      // Get list size for per-1000 calculation
-      const site = await storage.getSiteByOds(ods as string);
-      const listSize = site?.listSize || null;
+      // Auto-select latest month for this ODS if not provided
+      if (!month) {
+        const latestResult = await db.select({ month: cohortFacts.month })
+          .from(cohortFacts)
+          .where(
+            and(
+              eq(cohortFacts.orgId, user.orgId),
+              eq(cohortFacts.ods, ods as string)
+            )
+          )
+          .orderBy(desc(cohortFacts.month))
+          .limit(1);
+        
+        if (latestResult.length > 0) {
+          month = latestResult[0].month;
+        }
+      }
 
       // Define cohorts to query
       const cohortNames = [
@@ -1960,31 +1977,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const cohortSummaries: Record<string, any> = {};
 
       for (const cohortName of cohortNames) {
-        // Get latest month if not specified
-        let queryMonth = month as string | undefined;
-        if (!queryMonth) {
-          const latestResult = await db.select({ month: cohortFacts.month })
-            .from(cohortFacts)
-            .where(
-              and(
-                eq(cohortFacts.orgId, user.orgId),
-                eq(cohortFacts.ods, ods as string),
-                eq(cohortFacts.cohort, cohortName)
-              )
-            )
-            .orderBy(desc(cohortFacts.month))
-            .limit(1);
-          
-          if (latestResult.length > 0) {
-            queryMonth = latestResult[0].month;
-          }
-        }
-
-        if (queryMonth) {
+        if (month) {
           // Sum counts for this cohort/month
+          // Exclude __meta__ dimension and population count categories
           const result = await db.select({
             total: sqlDrizzle<number>`SUM(${cohortFacts.count})::int`,
             lastUpdated: sqlDrizzle<Date>`MAX(${cohortFacts.importedAt})`,
+            denominator: sqlDrizzle<number>`MAX(${cohortFacts.denominator})::int`,
           })
           .from(cohortFacts)
           .where(
@@ -1992,25 +1991,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
               eq(cohortFacts.orgId, user.orgId),
               eq(cohortFacts.ods, ods as string),
               eq(cohortFacts.cohort, cohortName),
-              eq(cohortFacts.month, queryMonth)
+              eq(cohortFacts.month, month as string),
+              sqlDrizzle`${cohortFacts.dimension} != '__meta__'`,
+              sqlDrizzle`LOWER(${cohortFacts.category}) NOT IN ('population count', 'parent population', 'list size')`
             )
           );
 
           if (result.length > 0 && result[0].total) {
             const count = result[0].total;
-            const per1000 = listSize ? ((count / listSize) * 1000).toFixed(1) : null;
+            const denom = result[0].denominator;
+            const per1000 = denom ? Math.round((count / denom) * 1000) : null;
             
             cohortSummaries[cohortName] = {
               count,
               per1000,
               lastUpdated: result[0].lastUpdated,
-              month: queryMonth,
+              month,
+              hasData: true,
+            };
+          } else {
+            // No data for this cohort
+            cohortSummaries[cohortName] = {
+              count: 0,
+              per1000: null,
+              lastUpdated: null,
+              month,
+              hasData: false,
             };
           }
+        } else {
+          // No month available at all
+          cohortSummaries[cohortName] = {
+            count: 0,
+            per1000: null,
+            lastUpdated: null,
+            month: null,
+            hasData: false,
+          };
         }
       }
 
-      res.json({ cohorts: cohortSummaries });
+      res.json({ cohorts: cohortSummaries, month });
     } catch (error) {
       console.error('Cohort summary error:', error);
       res.status(500).json({ error: 'Failed to fetch cohort summary' });
