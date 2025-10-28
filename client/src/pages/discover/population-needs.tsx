@@ -42,6 +42,7 @@ interface CohortSummary {
   per1000: number | null;
   lastUpdated: string;
   month: string;
+  hasData: boolean;
 }
 
 export default function PopulationNeedsPage() {
@@ -195,7 +196,8 @@ export default function PopulationNeedsPage() {
             >
               {cohortTiles.map((cohort) => {
                 const data = cohortSummary?.cohorts?.[cohort.id];
-                const badgeStatus = data ? getBadgeStatus(data.lastUpdated) : { label: 'Needs upload', variant: 'secondary' as const };
+                const hasData = data?.hasData ?? false;
+                const badgeStatus = hasData ? getBadgeStatus(data.lastUpdated) : { label: 'Needs upload', variant: 'secondary' as const };
 
                 return (
                   <Card
@@ -223,7 +225,7 @@ export default function PopulationNeedsPage() {
                     <CardContent>
                       {isLoading ? (
                         <div className="text-sm text-muted-foreground">Loading...</div>
-                      ) : data ? (
+                      ) : hasData ? (
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
                             <div className="text-2xl font-bold text-foreground">
@@ -242,9 +244,6 @@ export default function PopulationNeedsPage() {
                         </div>
                       ) : (
                         <div className="space-y-2">
-                          <div className="text-sm text-muted-foreground">
-                            No data available
-                          </div>
                           <Button 
                             size="sm" 
                             variant="outline" 
