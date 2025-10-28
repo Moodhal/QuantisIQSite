@@ -1,0 +1,181 @@
+Goal
+Wire Population & Needs tiles to a fully working CSV upload → parse → persist → chart pipeline (no placeholders) and move Age Bands to Practice Profile with an age-pyramid. Keep all pages inside AppShell. Implement explicit, actionable error messages.
+
+Scope
+A) Data model and storage
+B) Server routes + Ardens CSV parser
+C) Population & Needs UI (tiles + right drawer)
+D) Practice Profile → Age Pyramid card
+E) Deep links + QA + testids
+
+A) DATA MODEL
+1) Create table cohort_facts (in shared/schema.ts and db):
+   - id uuid pk
+   - orgId text not null
+   - ods text not null
+   - month text not null  -- 'YYYY-MM'
+   - cohort text not null -- enum-ish: 'carers','housebound','eol','care_home','ld','veterans','ais','language_not_english','wheelchair','homeless','asylum_refugee','age_bands'
+   - dimension text not null  -- e.g. 'age_band','carer_type','status','need_type'
+   - category text not null   -- e.g. '65-74','Young Carer','Interpreter required'
+   - count integer not null default 0
+   - denominator integer null
+   - source_file text not null
+   - imported_at timestamp not null default now()
+   Indexes: (orgId, ods, month, cohort), (cohort, dimension, category)
+
+2) Create folder for raw uploads: /data/cohorts/<ODS>/<cohort>/<YYYY-MM>/; ensure created on upload.
+
+B) SERVER
+1) Add utils at server/lib/ardens.ts:
+   - function detectMonthFromText(s: string): string | null
+     • Find line starting 'Last Run' and parse date → 'YYYY-MM'
+   - function detectParentPopulation(s: string): { label: string, count?: number } | null
+   - function parseArdensSections(s: string): Array<{ section: string, rows: Array<{label: string, value: number}> }>
+     • Treat a “section header” as a line where first cell is non-empty and second cell empty (or empty string)
+     • Rows following with "label,value" until blank line or next header
+     • Trim quotes/whitespace, coerce values
+   - function normaliseLabel(label: string): string
+     • Map known quirks like 'ten-nineteen'→'10-19', collapse spaces, title case where sensible
+   - function mapToFacts({cohort, ods, month, sections, filename}) → Array<Fact>
+     • Cohort mapping (see “Cohort mapping” further below)
+   Export all.
+
+2) Add routes in server/routes.ts (AFTER authMiddleware):
+   POST /api/cohorts/upload?cohort=<name>&ods=<code>
+     - multipart form field 'file'; optional body 'month'
+     - requires org admin
+     - read file text; infer month via detectMonthFromText if not provided; fallback to 400 with explicit msg if still missing
+     - persist raw file to /data/cohorts/<ODS>/<cohort>/<YYYY-MM>/<original-name>
+     - parse to sections; mapToFacts; insert into cohort_facts (upsert strategy for identical orgId+ods+month+cohort+dimension+category → replace)
+     - return { inserted, warnings, errors }
+
+   GET /api/cohorts/summary?ods=<code>&month=<yyyy-mm>
+     - for each cohort in the supported list, return total count and per-1000 (if listSize available; see below)
+     - { cohorts: { carers:{count, per1000, lastUpdated}, ... } }
+
+   GET /api/cohorts/:cohort/breakdown?ods=<code>&month=<yyyy-mm>
+     - return { facts: [ {dimension, category, count}... ], lastUpdated, notes }
+     - if multiple dimensions (e.g., carers has 'age_band' and 'carer_type'), include dimension list
+
+   GET /api/cohorts/:cohort/trend?ods=<code>&months=<n>
+     - aggregate monthly totals for last N months existing in cohort_facts
+
+   GET /api/cohorts/raw-files?cohort=<name>&ods=<code>
+     - list { month, filename, size, uploadedAt } with download links
+
+   DELETE /api/cohorts/facts?cohort=<name>&ods=<code>&month=<yyyy-mm>
+     - admin only; removes facts for a specific month (helps re-import)
+
+3) List size for per-1000:
+   - Try the 'sites' table listSize for that ODS; if null, per1000 = null.
+
+4) Cohort mapping inside mapToFacts():
+   - carers:
+       sections with header like 'Age' → dimension='age_band'
+       sections with header containing 'Type' → dimension='carer_type'
+   - housebound → dimension='status' (default single total 'Housebound')
+   - eol → dimension='status' (default 'End of Life')
+   - care_home → dimension='residency' or 'care_home' (default 'Care home resident')
+   - ld → dimension='status' (default 'LD register')
+   - veterans → dimension='status'
+   - ais:
+       'Communication needs' → dimension='communication_need'
+       'Format needs' → dimension='format_need'
+       'Interpreter required' → dimension='interpreter'
+       'Reasonable adjustments' → dimension='adjustment_type'
+   - language_not_english → dimension='language_status' (default 'Main language not English'); if languages listed, dimension='language'
+   - wheelchair → dimension='status'
+   - homeless → dimension='status'
+   - asylum_refugee → dimension='status'
+   - age_bands → dimension='age_band' (+ 'sex' if provided; store as category='M:65-74' or split into separate facts by an extra pass)
+
+C) CLIENT — POPULATION & NEEDS
+1) Ensure /discover/population-needs is wrapped with AppShell and shows standard Breadcrumbs:
+   Discover → Population & Needs
+   Left nav + top chips visible (no custom “bare” layout).
+
+2) Tiles grid (client/src/pages/discover/population-needs.tsx):
+   - Cohorts to show (exact labels):
+     • Carers
+     • Housebound
+     • End of Life
+     • Care Home
+     • LD
+     • Veterans
+     • Accessible Information
+     • Main Language ≠ English
+     • Wheelchair Users
+     • Homelessness
+     • Asylum/Refugee
+   - Each tile calls GET /api/cohorts/summary?ods=<active> to display:
+     count, per-1000 (or —), mini sparkline (GET trend with months=6), badge 'New' if imported <7 days, 'Stale' if latest >90 days, 'Needs upload' if no data.
+   - Click tile → open right-side Drawer (component: CohortDrawer) with tabs:
+     [Overview] [Breakdown] [Data]
+
+3) Drawer behaviour (client/src/components/cohorts/CohortDrawer.tsx):
+   Overview:
+     - Month selector (default latest month available for that cohort)
+     - Big KPIs (count, per-1000)
+     - Trend line (12 months)
+     - Last updated + file name
+   Breakdown:
+     - If multiple dimensions exist, show selector (e.g., Age band / Type)
+     - Bar charts for selected dimension (top-N with “show all”)
+     - Download buttons (CSV/PNG)
+   Data:
+     - Upload CSV (drag/drop or picker). Validate:
+       * Must include 'Last Run' line → infer month; allow override
+       * Recognised sections by cohort mapping
+       * Numeric values required
+     - Show server validation messages line-by-line
+     - File history (from raw-files endpoint) with download links
+     - Actions: Recalculate KPIs (re-reads from facts), Delete month (admin)
+
+   Test IDs:
+     - population-needs-grid
+     - cohort-tile-<cohort>
+     - cohort-drawer
+     - cohort-upload-input
+     - cohort-upload-submit
+     - cohort-breakdown-dimension
+     - cohort-trend-chart
+
+4) Routes:
+   - Add deep link /discover/population-needs/:cohort to auto-open the drawer for that cohort.
+
+D) CLIENT — PRACTICE PROFILE (AGE PYRAMID)
+1) On Discover → Practice Profile, add “Population Structure (Age Bands)” card.
+   - Upload CSV uses the same upload API with cohort=age_bands
+   - After ingest, render:
+     * If sex available → true two-sided pyramid (left negative for Male, right positive for Female)
+     * Else single-sided bars
+   - Controls: Month picker, Download CSV/PNG
+   - Test IDs: age-pyramid-card, age-pyramid-upload, age-pyramid-chart
+
+E) UX / STYLE / ACCESS
+- All new pages use existing cards/spacing; no “coming soon”.
+- Left-nav labels are left-aligned (remove any centering styles globally if needed).
+- Errors from API surface as toasts with descriptive messages (e.g., “Missing ‘Last Run’ line – can’t infer month”).
+- Security: only org admins can upload/delete; others view-only.
+
+Deliverables (files likely to touch/create)
+- shared/schema.ts (new cohort_facts table)
+- server/lib/ardens.ts (parser + mappers)
+- server/routes.ts (new routes after authMiddleware)
+- client/src/pages/discover/population-needs.tsx (tiles grid + open drawer)
+- client/src/components/cohorts/CohortDrawer.tsx (drawer with tabs)
+- client/src/components/cohorts/UploadCsv.tsx (reusable upload)
+- client/src/pages/discover/practice-profile.tsx (age pyramid card)
+- client/src/components/charts/AgePyramid.tsx (Recharts)
+- style fixes for left-nav alignment if needed
+
+QA checklist
+- Tiles load with real counts after upload.
+- Clicking a tile opens the drawer with Overview/Breakdown/Data.
+- Uploading any of these files works without renaming: 
+  '1. Age of carer.csv','2. Type of carer.csv','housebound.csv','eol.csv','care home.csv','LD.csv','veterans.csv','access.csv','reasonable adjustments.csv','main language NOT english.csv','wheelchair.csv','homeless.csv','asylum.csv'
+- Facts persist; summary/trend endpoints reflect new data.
+- Practice Profile shows Age Pyramid from 'age bands.csv'.
+- Deep link /discover/population-needs/ld opens the LD drawer.
+
+Please implement everything above with clear, explicit error handling and no placeholders.
