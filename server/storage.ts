@@ -6,10 +6,12 @@ import {
   type StaffResponsibility, type InsertStaffResponsibility, type StaffSkillsCatalog, type StaffResponsibilitiesCatalog,
   type Staff, type InsertStaff, type Capability, type Disposition, type StaffCapability, type InsertStaffCapability,
   type DeploymentContext,
+  type Person, type InsertPerson, type PersonSite, type InsertPersonSite, type PersonCapability, type InsertPersonCapability,
   users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens,
   connectors, dataPoints, baselines, dpias, dtacEvidence, safetyCases, incidents,
   staffMembers, staffSkills, staffResponsibilities, staffSkillsCatalog, staffResponsibilitiesCatalog,
-  staff, capabilities, dispositions, dispositionCapabilities, staffCapabilities, deploymentContexts
+  staff, capabilities, dispositions, dispositionCapabilities, staffCapabilities, deploymentContexts,
+  people, personSites, personCapabilities
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, isNull, inArray } from "drizzle-orm";
@@ -99,6 +101,29 @@ export interface IStorage {
   getAllStaff(orgId: string): Promise<Staff[]>;
   createStaff(staff: InsertStaff): Promise<Staff>;
   setStaffCapability(data: InsertStaffCapability): Promise<StaffCapability>;
+  
+  // People & Roles - Refactored
+  getAllPeople(orgId: string): Promise<Person[]>;
+  getPersonById(personId: string): Promise<Person | undefined>;
+  createPerson(person: InsertPerson): Promise<Person>;
+  updatePerson(personId: string, updates: Partial<Person>): Promise<Person>;
+  deletePerson(personId: string): Promise<void>;
+  
+  // Person Sites
+  getPersonSites(personId: string): Promise<PersonSite[]>;
+  setPersonSites(personId: string, sites: Omit<InsertPersonSite, 'personId'>[]): Promise<PersonSite[]>;
+  
+  // Person Capabilities
+  getPersonCapabilities(personId: string): Promise<PersonCapability[]>;
+  createPersonCapability(capability: InsertPersonCapability): Promise<PersonCapability>;
+  updatePersonCapability(capId: string, updates: Partial<PersonCapability>): Promise<PersonCapability>;
+  deletePersonCapability(capId: string): Promise<void>;
+  
+  // People with full details (including sites and capabilities)
+  getPeopleWithDetails(orgId: string): Promise<Array<Person & { 
+    sites: PersonSite[];
+    capabilities: PersonCapability[];
+  }>>;
 }
 
 export class DbStorage implements IStorage {
@@ -560,6 +585,104 @@ export class DbStorage implements IStorage {
     
     const result = await db.insert(staffCapabilities).values(data).returning();
     return result[0];
+  }
+
+  // ========================================================================
+  // PEOPLE & ROLES - REFACTORED
+  // ========================================================================
+
+  async getAllPeople(orgId: string): Promise<Person[]> {
+    return await db.select().from(people).where(eq(people.orgId, orgId)).orderBy(people.name);
+  }
+
+  async getPersonById(personId: string): Promise<Person | undefined> {
+    const result = await db.select().from(people).where(eq(people.personId, personId));
+    return result[0];
+  }
+
+  async createPerson(person: InsertPerson): Promise<Person> {
+    const result = await db.insert(people).values(person).returning();
+    return result[0];
+  }
+
+  async updatePerson(personId: string, updates: Partial<Person>): Promise<Person> {
+    const result = await db.update(people)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(people.personId, personId))
+      .returning();
+    return result[0];
+  }
+
+  async deletePerson(personId: string): Promise<void> {
+    await db.delete(people).where(eq(people.personId, personId));
+  }
+
+  // Person Sites
+  async getPersonSites(personId: string): Promise<PersonSite[]> {
+    return await db.select().from(personSites).where(eq(personSites.personId, personId));
+  }
+
+  async setPersonSites(personId: string, sites: Omit<InsertPersonSite, 'personId'>[]): Promise<PersonSite[]> {
+    await db.delete(personSites).where(eq(personSites.personId, personId));
+    
+    if (sites.length === 0) {
+      return [];
+    }
+    
+    const sitesWithPersonId = sites.map(site => ({
+      personId,
+      ...site,
+    }));
+    
+    const result = await db.insert(personSites).values(sitesWithPersonId).returning();
+    return result;
+  }
+
+  // Person Capabilities
+  async getPersonCapabilities(personId: string): Promise<PersonCapability[]> {
+    return await db.select().from(personCapabilities).where(eq(personCapabilities.personId, personId));
+  }
+
+  async createPersonCapability(capability: InsertPersonCapability): Promise<PersonCapability> {
+    const result = await db.insert(personCapabilities).values(capability).returning();
+    return result[0];
+  }
+
+  async updatePersonCapability(capId: string, updates: Partial<PersonCapability>): Promise<PersonCapability> {
+    const result = await db.update(personCapabilities)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(personCapabilities.capId, capId))
+      .returning();
+    return result[0];
+  }
+
+  async deletePersonCapability(capId: string): Promise<void> {
+    await db.delete(personCapabilities).where(eq(personCapabilities.capId, capId));
+  }
+
+  // People with full details
+  async getPeopleWithDetails(orgId: string): Promise<Array<Person & { 
+    sites: PersonSite[];
+    capabilities: PersonCapability[];
+  }>> {
+    const allPeople = await this.getAllPeople(orgId);
+    
+    const peopleWithDetails = await Promise.all(
+      allPeople.map(async (person) => {
+        const [sites, capabilities] = await Promise.all([
+          this.getPersonSites(person.personId),
+          this.getPersonCapabilities(person.personId),
+        ]);
+        
+        return {
+          ...person,
+          sites,
+          capabilities,
+        };
+      })
+    );
+    
+    return peopleWithDetails;
   }
 }
 
