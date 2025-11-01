@@ -795,6 +795,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.body.inDeploymentScope !== undefined) updates.inDeploymentScope = req.body.inDeploymentScope;
 
       const updated = await storage.updateSite(req.params.siteId, updates);
+
+      // Sync deployment context selectedSiteIds when scope changes
+      if (req.body.inDeploymentScope !== undefined) {
+        let context = await storage.getDeploymentContext(site.orgId);
+        if (!context) {
+          context = await storage.createDeploymentContext(site.orgId);
+        }
+
+        const currentSelectedIds = context.selectedSiteIds || [];
+        let newSelectedIds: string[];
+
+        if (req.body.inDeploymentScope) {
+          // Add site to scope if not already there
+          if (!currentSelectedIds.includes(req.params.siteId)) {
+            newSelectedIds = [...currentSelectedIds, req.params.siteId];
+          } else {
+            newSelectedIds = currentSelectedIds;
+          }
+        } else {
+          // Remove site from scope
+          newSelectedIds = currentSelectedIds.filter(id => id !== req.params.siteId);
+        }
+
+        await storage.updateDeploymentContext(site.orgId, { selectedSiteIds: newSelectedIds });
+      }
+
       res.json({ success: true, data: updated });
     } catch (error) {
       console.error('Error updating site:', error);
