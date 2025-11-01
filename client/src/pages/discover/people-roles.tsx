@@ -105,7 +105,7 @@ export default function PeopleRolesPage() {
     enabled: !!user?.user?.orgId && activeTab === 'matrix' && matrixTab === 'dispositions',
   });
 
-  const sites = (sitesData || []) as any[];
+  const sites = (sitesData?.data || []) as any[];
 
   // Fetch ingest manifest to get available months
   const { data: manifest } = useQuery({
