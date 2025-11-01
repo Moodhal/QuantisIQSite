@@ -730,6 +730,42 @@ export const staffCapabilities = pgTable("staff_capabilities", {
   uniqueStaffCapability: sql`CREATE UNIQUE INDEX IF NOT EXISTS unique_staff_capability ON ${table} (staff_id, capability_id)`,
 }));
 
+// ============================================================================
+// PEOPLE & ROLES - REFACTORED NORMALIZED SCHEMA
+// ============================================================================
+
+export const people = pgTable("people", {
+  personId: varchar("person_id").primaryKey().default(sql`gen_random_uuid()`),
+  orgId: varchar("org_id").notNull().references(() => orgs.id),
+  name: text("name").notNull(),
+  email: text("email"),
+  role: text("role").notNull(), // RoleId from catalogues.ts
+  worksRemoteOnly: boolean("works_remote_only").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const personSites = pgTable("person_sites", {
+  personId: varchar("person_id").notNull().references(() => people.personId, { onDelete: 'cascade' }),
+  siteId: varchar("site_id").notNull().references(() => sites.id, { onDelete: 'cascade' }),
+  f2fAllowed: boolean("f2f_allowed"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  pk: sql`ALTER TABLE ${table} ADD PRIMARY KEY (person_id, site_id)`,
+}));
+
+export const personCapabilities = pgTable("person_capabilities", {
+  capId: varchar("cap_id").primaryKey().default(sql`gen_random_uuid()`),
+  personId: varchar("person_id").notNull().references(() => people.personId, { onDelete: 'cascade' }),
+  hat: text("hat").notNull(), // HatId from catalogues.ts
+  level: text("level").notNull(), // 'L0' | 'L1' | 'L2'
+  specialStatus: text("special_status").notNull().default('None'), // SpecialStatusId from catalogues.ts
+  supervisor: text("supervisor"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export type Org = typeof orgs.$inferSelect;
 export type Site = typeof sites.$inferSelect;
 export type DeploymentContext = typeof deploymentContexts.$inferSelect;
@@ -831,3 +867,17 @@ export type InsertCapability = z.infer<typeof insertCapabilitySchema>;
 export type InsertDisposition = z.infer<typeof insertDispositionSchema>;
 export type InsertDispositionCapability = z.infer<typeof insertDispositionCapabilitySchema>;
 export type InsertStaffCapability = z.infer<typeof insertStaffCapabilitySchema>;
+
+// People & Roles - Refactored types
+export type Person = typeof people.$inferSelect;
+export type PersonSite = typeof personSites.$inferSelect;
+export type PersonCapability = typeof personCapabilities.$inferSelect;
+
+// People & Roles - Refactored insert schemas
+export const insertPersonSchema = createInsertSchema(people).omit({ personId: true, createdAt: true, updatedAt: true });
+export const insertPersonSiteSchema = createInsertSchema(personSites).omit({ createdAt: true });
+export const insertPersonCapabilitySchema = createInsertSchema(personCapabilities).omit({ capId: true, createdAt: true, updatedAt: true });
+
+export type InsertPerson = z.infer<typeof insertPersonSchema>;
+export type InsertPersonSite = z.infer<typeof insertPersonSiteSchema>;
+export type InsertPersonCapability = z.infer<typeof insertPersonCapabilitySchema>;
