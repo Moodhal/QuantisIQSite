@@ -36,6 +36,7 @@ interface EpracCurRow {
 
 /**
  * Parse epraccur and find a specific practice by ODS code
+ * Note: epraccur.csv has NO headers - columns are positional
  */
 export function getOdsPractice(odsCode: string): any | null {
   try {
@@ -47,47 +48,57 @@ export function getOdsPractice(odsCode: string): any | null {
     const content = fs.readFileSync(EPRACCUR_PATH, 'utf-8');
     const cleanContent = content.replace(/^\uFEFF/, '');
     
+    // Parse without headers - epraccur.csv has no header row
     const records = parseCsv(cleanContent, {
-      columns: true,
+      columns: false,
       skip_empty_lines: true,
       trim: true,
       relax_quotes: true,
       relax_column_count: true
-    }) as EpracCurRow[];
+    }) as string[][];
 
+    // Column positions (zero-indexed):
+    // 0: Organisation Code, 1: Name, 2: National Grouping, 3: High Level Geography
+    // 4: Address Line 1, 5: Address Line 2, 6: Address Line 3, 7: Address Line 4
+    // 8: Address Line 5, 9: Postcode, 10: Open Date, 11: Close Date
+    // 12: Status Code, 13: Org Sub-Type, 14: Commissioner, 15: Join Date
+    // 16: Left Date, 17: Phone, 18: Null1, 19: Null2, 20: Null3
+    // 21: Amended Record Indicator, 22: Null4, 23: Provider/Purchaser, 24: Null5
+    // 25: Prescribing Setting, 26: Null6
+    
     const practice = records.find(r => 
-      r['Organisation Code']?.toUpperCase() === odsCode.toUpperCase()
+      r[0]?.toUpperCase() === odsCode.toUpperCase()
     );
 
     if (!practice) {
       return null;
     }
 
-    // Build address parts
+    // Build address parts from columns 4-8
     const addressParts = [
-      practice['Address Line 1'],
-      practice['Address Line 2'],
-      practice['Address Line 3'],
-      practice['Address Line 4'],
-      practice['Address Line 5'],
+      practice[4],
+      practice[5],
+      practice[6],
+      practice[7],
+      practice[8],
     ].filter(Boolean);
 
     return {
-      ods: practice['Organisation Code'],
-      name: practice.Name,
+      ods: practice[0],
+      name: practice[1],
       address: {
         lines: addressParts,
-        postcode: practice.Postcode || null,
-        full: [...addressParts, practice.Postcode].filter(Boolean).join(', ')
+        postcode: practice[9] || null,
+        full: [...addressParts, practice[9]].filter(Boolean).join(', ')
       },
-      phone: practice['Contact Telephone Number'] || null,
-      status: practice['Status Code'],
-      openDate: practice['Open Date'],
-      closeDate: practice['Close Date'] || null,
-      nationalGrouping: practice['National Grouping'],
-      geography: practice['High Level Health Geography'],
-      subTypeCode: practice['Organisation Sub-Type Code'] || null,
-      prescribingSetting: practice['Prescribing Setting'] || null
+      phone: practice[17] || null,
+      status: practice[12],
+      openDate: practice[10],
+      closeDate: practice[11] || null,
+      nationalGrouping: practice[2],
+      geography: practice[3],
+      subTypeCode: practice[13] || null,
+      prescribingSetting: practice[25] || null  // Corrected from index 23 to 25
     };
   } catch (error) {
     console.error(`Error reading epraccur for ${odsCode}:`, error);
@@ -109,25 +120,25 @@ export function searchOdsPractices(query: string, limit = 50): any[] {
     const cleanContent = content.replace(/^\uFEFF/, '');
     
     const records = parseCsv(cleanContent, {
-      columns: true,
+      columns: false,
       skip_empty_lines: true,
       trim: true,
       relax_quotes: true,
       relax_column_count: true
-    }) as EpracCurRow[];
+    }) as string[][];
 
     const queryLower = query.toLowerCase();
     const matches = records
       .filter(r => 
-        r.Name?.toLowerCase().includes(queryLower) ||
-        r['Organisation Code']?.toLowerCase().includes(queryLower)
+        r[1]?.toLowerCase().includes(queryLower) ||  // Name
+        r[0]?.toLowerCase().includes(queryLower)      // Organisation Code
       )
       .slice(0, limit)
       .map(practice => ({
-        ods: practice['Organisation Code'],
-        name: practice.Name,
-        postcode: practice.Postcode || null,
-        status: practice['Status Code']
+        ods: practice[0],
+        name: practice[1],
+        postcode: practice[9] || null,
+        status: practice[12]
       }));
 
     return matches;
@@ -151,21 +162,21 @@ export function getActivePractices(limit = 1000): any[] {
     const cleanContent = content.replace(/^\uFEFF/, '');
     
     const records = parseCsv(cleanContent, {
-      columns: true,
+      columns: false,
       skip_empty_lines: true,
       trim: true,
       relax_quotes: true,
       relax_column_count: true
-    }) as EpracCurRow[];
+    }) as string[][];
 
     const active = records
-      .filter(r => r['Status Code'] === 'A')
+      .filter(r => r[12] === 'A')  // Status Code column
       .slice(0, limit)
       .map(practice => ({
-        ods: practice['Organisation Code'],
-        name: practice.Name,
-        postcode: practice.Postcode || null,
-        geography: practice['High Level Health Geography']
+        ods: practice[0],
+        name: practice[1],
+        postcode: practice[9] || null,
+        geography: practice[3]
       }));
 
     return active;

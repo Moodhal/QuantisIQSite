@@ -623,54 +623,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ success: true, data: sites });
   });
 
-  // ODS lookup - fetches from NHS Digital ODS API
+  // ODS lookup - searches local epraccur.csv database
   app.get("/api/ods-lookup/:odsCode", authMiddleware, async (req: any, res) => {
     const { odsCode } = req.params;
     
     try {
-      const nhsApiUrl = `https://directory.spineservices.nhs.uk/ORD/2-0-0/organisations/${odsCode.toUpperCase()}`;
-      console.log(`Fetching ODS data from: ${nhsApiUrl}`);
+      console.log(`Looking up ODS code: ${odsCode}`);
       
-      const response = await fetch(nhsApiUrl);
-      console.log(`NHS API response status: ${response.status}`);
+      // Search local epraccur database first
+      const practice = getOdsPractice(odsCode);
       
-      if (!response.ok) {
-        if (response.status === 404) {
-          console.log(`ODS code ${odsCode} not found in NHS database`);
-          return res.status(404).json({ 
-            success: false, 
-            message: 'ODS code not found' 
-          });
-        }
-        throw new Error(`NHS API returned status ${response.status}`);
+      if (practice) {
+        console.log('Found practice in local database:', practice);
+        const data = {
+          odsCode: practice.ods,
+          name: practice.name,
+          address: practice.address.lines.join(', '),  // Address without postcode
+          postcode: practice.address.postcode || ''     // Separate postcode field
+        };
+        
+        return res.json({ success: true, data });
       }
       
-      const nhsData: any = await response.json();
-      console.log('NHS API response data:', JSON.stringify(nhsData, null, 2));
+      // Not found in local database
+      console.log(`ODS code ${odsCode} not found in local database`);
+      return res.status(404).json({ 
+        success: false, 
+        message: 'ODS code not found in database. Please enter details manually.' 
+      });
       
-      // Extract address components
-      const location = nhsData.Organisation?.GeoLoc?.Location;
-      const addressParts = [
-        location?.AddrLn1,
-        location?.AddrLn2,
-        location?.Town,
-        location?.County
-      ].filter(Boolean);
-      
-      const data = {
-        odsCode: nhsData.Organisation?.OrgId?.extension || odsCode.toUpperCase(),
-        name: nhsData.Organisation?.Name || '',
-        address: addressParts.join(', '),
-        postcode: location?.PostCode || ''
-      };
-      
-      console.log('Returning ODS data:', data);
-      res.json({ success: true, data });
     } catch (error) {
       console.error('ODS lookup error:', error);
       res.status(500).json({ 
         success: false, 
-        message: 'Error fetching ODS data' 
+        message: 'Error looking up ODS data' 
       });
     }
   });
