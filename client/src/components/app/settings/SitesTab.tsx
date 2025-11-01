@@ -112,7 +112,6 @@ export function SitesTab({ onSetActive, showSetActiveButton = false }: SitesTabP
       } else {
         toast({ title: result.message });
         setIsManual(true);
-        setManualData({ ...manualData, name: "" });
       }
     } catch (error) {
       toast({ title: "Lookup failed. Enter details manually.", variant: "destructive" });
