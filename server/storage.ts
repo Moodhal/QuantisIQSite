@@ -104,10 +104,10 @@ export interface IStorage {
   
   // People & Roles - Refactored
   getAllPeople(orgId: string): Promise<Person[]>;
-  getPersonById(personId: string): Promise<Person | undefined>;
+  getPersonById(personId: string, orgId?: string): Promise<Person | undefined>;
   createPerson(person: InsertPerson): Promise<Person>;
-  updatePerson(personId: string, updates: Partial<Person>): Promise<Person>;
-  deletePerson(personId: string): Promise<void>;
+  updatePerson(personId: string, orgId: string, updates: Partial<Person>): Promise<Person>;
+  deletePerson(personId: string, orgId: string): Promise<void>;
   
   // Person Sites
   getPersonSites(personId: string): Promise<PersonSite[]>;
@@ -595,8 +595,12 @@ export class DbStorage implements IStorage {
     return await db.select().from(people).where(eq(people.orgId, orgId)).orderBy(people.name);
   }
 
-  async getPersonById(personId: string): Promise<Person | undefined> {
-    const result = await db.select().from(people).where(eq(people.personId, personId));
+  async getPersonById(personId: string, orgId?: string): Promise<Person | undefined> {
+    const conditions = [eq(people.personId, personId)];
+    if (orgId) {
+      conditions.push(eq(people.orgId, orgId));
+    }
+    const result = await db.select().from(people).where(and(...conditions));
     return result[0];
   }
 
@@ -605,16 +609,33 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
-  async updatePerson(personId: string, updates: Partial<Person>): Promise<Person> {
+  async updatePerson(personId: string, orgId: string, updates: Partial<Person>): Promise<Person> {
     const result = await db.update(people)
       .set({ ...updates, updatedAt: new Date() })
-      .where(eq(people.personId, personId))
+      .where(and(
+        eq(people.personId, personId),
+        eq(people.orgId, orgId)
+      ))
       .returning();
+    
+    if (result.length === 0) {
+      throw new Error('Person not found or access denied');
+    }
+    
     return result[0];
   }
 
-  async deletePerson(personId: string): Promise<void> {
-    await db.delete(people).where(eq(people.personId, personId));
+  async deletePerson(personId: string, orgId: string): Promise<void> {
+    const result = await db.delete(people)
+      .where(and(
+        eq(people.personId, personId),
+        eq(people.orgId, orgId)
+      ))
+      .returning();
+    
+    if (result.length === 0) {
+      throw new Error('Person not found or access denied');
+    }
   }
 
   // Person Sites

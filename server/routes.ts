@@ -3084,25 +3084,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { personId } = req.params;
-      
-      // Verify person belongs to user's org
-      const existingPerson = await storage.getPersonById(personId);
-      if (!existingPerson || existingPerson.orgId !== user.orgId) {
-        return res.status(404).json({ error: 'Person not found' });
-      }
-
       const { name, email, role, worksRemoteOnly } = req.body;
       
-      const updates: Partial<typeof existingPerson> = {};
+      const updates: any = {};
       if (name !== undefined) updates.name = name;
       if (email !== undefined) updates.email = email;
       if (role !== undefined) updates.role = role;
       if (worksRemoteOnly !== undefined) updates.worksRemoteOnly = worksRemoteOnly;
 
-      const updated = await storage.updatePerson(personId, updates);
+      // Storage layer enforces orgId check
+      const updated = await storage.updatePerson(personId, user.orgId, updates);
       res.json(updated);
     } catch (error) {
       console.error('Update person error:', error);
+      if (error instanceof Error && error.message.includes('not found')) {
+        return res.status(404).json({ error: 'Person not found' });
+      }
       res.status(500).json({ error: 'Failed to update person' });
     }
   });
@@ -3121,16 +3118,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { personId } = req.params;
       
-      // Verify person belongs to user's org
-      const person = await storage.getPersonById(personId);
-      if (!person || person.orgId !== user.orgId) {
-        return res.status(404).json({ error: 'Person not found' });
-      }
-
-      await storage.deletePerson(personId);
+      // Storage layer enforces orgId check
+      await storage.deletePerson(personId, user.orgId);
       res.json({ ok: true });
     } catch (error) {
       console.error('Delete person error:', error);
+      if (error instanceof Error && error.message.includes('not found')) {
+        return res.status(404).json({ error: 'Person not found' });
+      }
       res.status(500).json({ error: 'Failed to delete person' });
     }
   });
@@ -3150,8 +3145,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { personId } = req.params;
       
       // Verify person belongs to user's org
-      const person = await storage.getPersonById(personId);
-      if (!person || person.orgId !== user.orgId) {
+      const person = await storage.getPersonById(personId, user.orgId);
+      if (!person) {
         return res.status(404).json({ error: 'Person not found' });
       }
 
@@ -3179,8 +3174,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { sites } = req.body;
       
       // Verify person belongs to user's org
-      const person = await storage.getPersonById(personId);
-      if (!person || person.orgId !== user.orgId) {
+      const person = await storage.getPersonById(personId, user.orgId);
+      if (!person) {
         return res.status(404).json({ error: 'Person not found' });
       }
 
@@ -3211,8 +3206,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { personId } = req.params;
       
       // Verify person belongs to user's org
-      const person = await storage.getPersonById(personId);
-      if (!person || person.orgId !== user.orgId) {
+      const person = await storage.getPersonById(personId, user.orgId);
+      if (!person) {
         return res.status(404).json({ error: 'Person not found' });
       }
 
@@ -3240,8 +3235,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { hat, level, specialStatus, supervisor, notes } = req.body;
       
       // Verify person belongs to user's org
-      const person = await storage.getPersonById(personId);
-      if (!person || person.orgId !== user.orgId) {
+      const person = await storage.getPersonById(personId, user.orgId);
+      if (!person) {
         return res.status(404).json({ error: 'Person not found' });
       }
 
