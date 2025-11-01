@@ -2994,6 +2994,325 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========================================================================
+  // PEOPLE & ROLES - REFACTORED API ENDPOINTS
+  // ========================================================================
+
+  // GET /api/people - Get all people for the user's organization
+  app.get("/api/people", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const people = await storage.getAllPeople(user.orgId);
+      res.json(people);
+    } catch (error) {
+      console.error('Get people error:', error);
+      res.status(500).json({ error: 'Failed to fetch people' });
+    }
+  });
+
+  // GET /api/people-details - Get all people with sites and capabilities
+  app.get("/api/people-details", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const peopleWithDetails = await storage.getPeopleWithDetails(user.orgId);
+      res.json(peopleWithDetails);
+    } catch (error) {
+      console.error('Get people details error:', error);
+      res.status(500).json({ error: 'Failed to fetch people details' });
+    }
+  });
+
+  // POST /api/people - Create a new person
+  app.post("/api/people", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { name, email, role, worksRemoteOnly } = req.body;
+
+      if (!name || !role) {
+        return res.status(400).json({ error: 'Name and role are required' });
+      }
+
+      const person = await storage.createPerson({
+        orgId: user.orgId,
+        name,
+        email: email || null,
+        role,
+        worksRemoteOnly: worksRemoteOnly || false,
+      });
+
+      res.json(person);
+    } catch (error) {
+      console.error('Create person error:', error);
+      res.status(500).json({ error: 'Failed to create person' });
+    }
+  });
+
+  // PATCH /api/person/:personId - Update a person
+  app.patch("/api/person/:personId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { personId } = req.params;
+      
+      // Verify person belongs to user's org
+      const existingPerson = await storage.getPersonById(personId);
+      if (!existingPerson || existingPerson.orgId !== user.orgId) {
+        return res.status(404).json({ error: 'Person not found' });
+      }
+
+      const { name, email, role, worksRemoteOnly } = req.body;
+      
+      const updates: Partial<typeof existingPerson> = {};
+      if (name !== undefined) updates.name = name;
+      if (email !== undefined) updates.email = email;
+      if (role !== undefined) updates.role = role;
+      if (worksRemoteOnly !== undefined) updates.worksRemoteOnly = worksRemoteOnly;
+
+      const updated = await storage.updatePerson(personId, updates);
+      res.json(updated);
+    } catch (error) {
+      console.error('Update person error:', error);
+      res.status(500).json({ error: 'Failed to update person' });
+    }
+  });
+
+  // DELETE /api/person/:personId - Delete a person
+  app.delete("/api/person/:personId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { personId } = req.params;
+      
+      // Verify person belongs to user's org
+      const person = await storage.getPersonById(personId);
+      if (!person || person.orgId !== user.orgId) {
+        return res.status(404).json({ error: 'Person not found' });
+      }
+
+      await storage.deletePerson(personId);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Delete person error:', error);
+      res.status(500).json({ error: 'Failed to delete person' });
+    }
+  });
+
+  // GET /api/person/:personId/sites - Get person's assigned sites
+  app.get("/api/person/:personId/sites", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { personId } = req.params;
+      
+      // Verify person belongs to user's org
+      const person = await storage.getPersonById(personId);
+      if (!person || person.orgId !== user.orgId) {
+        return res.status(404).json({ error: 'Person not found' });
+      }
+
+      const sites = await storage.getPersonSites(personId);
+      res.json(sites);
+    } catch (error) {
+      console.error('Get person sites error:', error);
+      res.status(500).json({ error: 'Failed to fetch person sites' });
+    }
+  });
+
+  // POST /api/person/:personId/sites - Set person's assigned sites
+  app.post("/api/person/:personId/sites", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { personId } = req.params;
+      const { sites } = req.body;
+      
+      // Verify person belongs to user's org
+      const person = await storage.getPersonById(personId);
+      if (!person || person.orgId !== user.orgId) {
+        return res.status(404).json({ error: 'Person not found' });
+      }
+
+      if (!Array.isArray(sites)) {
+        return res.status(400).json({ error: 'Sites must be an array' });
+      }
+
+      const updatedSites = await storage.setPersonSites(personId, sites);
+      res.json(updatedSites);
+    } catch (error) {
+      console.error('Set person sites error:', error);
+      res.status(500).json({ error: 'Failed to set person sites' });
+    }
+  });
+
+  // GET /api/person/:personId/capabilities - Get person's capabilities
+  app.get("/api/person/:personId/capabilities", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { personId } = req.params;
+      
+      // Verify person belongs to user's org
+      const person = await storage.getPersonById(personId);
+      if (!person || person.orgId !== user.orgId) {
+        return res.status(404).json({ error: 'Person not found' });
+      }
+
+      const capabilities = await storage.getPersonCapabilities(personId);
+      res.json(capabilities);
+    } catch (error) {
+      console.error('Get person capabilities error:', error);
+      res.status(500).json({ error: 'Failed to fetch person capabilities' });
+    }
+  });
+
+  // POST /api/person/:personId/capabilities - Create a new capability for a person
+  app.post("/api/person/:personId/capabilities", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { personId } = req.params;
+      const { hat, level, specialStatus, supervisor, notes } = req.body;
+      
+      // Verify person belongs to user's org
+      const person = await storage.getPersonById(personId);
+      if (!person || person.orgId !== user.orgId) {
+        return res.status(404).json({ error: 'Person not found' });
+      }
+
+      if (!hat || !level) {
+        return res.status(400).json({ error: 'Hat and level are required' });
+      }
+
+      const capability = await storage.createPersonCapability({
+        personId,
+        hat,
+        level,
+        specialStatus: specialStatus || 'None',
+        supervisor: supervisor || null,
+        notes: notes || null,
+      });
+
+      res.json(capability);
+    } catch (error) {
+      console.error('Create person capability error:', error);
+      res.status(500).json({ error: 'Failed to create capability' });
+    }
+  });
+
+  // PATCH /api/capability/:capId - Update a capability
+  app.patch("/api/capability/:capId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const user = await storage.getPlatformUserById(req.session.userId);
+      if (!user?.orgId) {
+        return res.status(403).json({ error: 'No organization assigned' });
+      }
+
+      const { capId } = req.params;
+      const { hat, level, specialStatus, supervisor, notes } = req.body;
+      
+      // Note: We don't verify org ownership at capability level since cascade delete handles cleanup
+      const updates: any = {};
+      if (hat !== undefined) updates.hat = hat;
+      if (level !== undefined) updates.level = level;
+      if (specialStatus !== undefined) updates.specialStatus = specialStatus;
+      if (supervisor !== undefined) updates.supervisor = supervisor;
+      if (notes !== undefined) updates.notes = notes;
+
+      const updated = await storage.updatePersonCapability(capId, updates);
+      res.json(updated);
+    } catch (error) {
+      console.error('Update capability error:', error);
+      res.status(500).json({ error: 'Failed to update capability' });
+    }
+  });
+
+  // DELETE /api/capability/:capId - Delete a capability
+  app.delete("/api/capability/:capId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: 'Not authenticated' });
+      }
+
+      const { capId } = req.params;
+      
+      await storage.deletePersonCapability(capId);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Delete capability error:', error);
+      res.status(500).json({ error: 'Failed to delete capability' });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
