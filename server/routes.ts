@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, cohortLdAhc, cohortCareHomeQa, opsAppointments, opsTelephony, opsNhsApp, cohortFacts } from "@shared/schema";
+import { type Site, type DeploymentContext, insertContactSchema, registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema, cohortHousebound, cohortCarers, cohortVeterans, cohortAis, cohortRadf, cohortHomelessness, cohortAsylumRefugee, cohortLdAhc, cohortCareHomeQa, opsAppointments, opsTelephony, opsNhsApp, cohortFacts } from "@shared/schema";
 import { scanAndImport } from "./lib/ingest";
 import { getWorkforceDetailed, getWorkforceHigh, getWorkforceIndividual } from "./lib/workforce";
 import { getOdsPractice, searchOdsPractices, getActivePractices } from "./lib/ods";
@@ -729,6 +729,125 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error deleting site:', error);
       res.status(500).json({ success: false, message: 'Failed to delete site' });
+    }
+  });
+
+  // ============================================================================
+  // DEPLOYMENT CONTEXT & SITES MANAGEMENT
+  // ============================================================================
+
+  // Get sites for an organization
+  app.get("/api/org/:orgId/sites", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify user has access to this org
+      if (req.user.orgId !== req.params.orgId) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+
+      const sites = await storage.getAllSites(req.params.orgId);
+      res.json({ success: true, data: sites });
+    } catch (error) {
+      console.error('Error fetching sites:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch sites' });
+    }
+  });
+
+  // Create site for an organization
+  app.post("/api/org/:orgId/sites", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify user has access to this org
+      if (req.user.orgId !== req.params.orgId) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+
+      const site = await storage.createSite({
+        orgId: req.params.orgId,
+        odsCode: req.body.siteOdsCode || req.body.odsCode,
+        name: req.body.name,
+        address: req.body.address,
+        postcode: req.body.postcode,
+        isActive: req.body.isActive ?? true,
+        inDeploymentScope: req.body.inDeploymentScope ?? false
+      });
+      
+      res.json({ success: true, data: site });
+    } catch (error) {
+      console.error('Error creating site:', error);
+      res.status(500).json({ success: false, message: 'Failed to create site' });
+    }
+  });
+
+  // Update site by ID
+  app.patch("/api/site/:siteId", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify site belongs to user's org
+      const site = await storage.getSiteById(req.params.siteId);
+      if (!site || site.orgId !== req.user.orgId) {
+        return res.status(404).json({ success: false, message: 'Site not found' });
+      }
+
+      // Update only provided fields
+      const updates: Partial<Site> = {};
+      if (req.body.name !== undefined) updates.name = req.body.name;
+      if (req.body.address !== undefined) updates.address = req.body.address;
+      if (req.body.postcode !== undefined) updates.postcode = req.body.postcode;
+      if (req.body.isActive !== undefined) updates.isActive = req.body.isActive;
+      if (req.body.inDeploymentScope !== undefined) updates.inDeploymentScope = req.body.inDeploymentScope;
+
+      const updated = await storage.updateSite(req.params.siteId, updates);
+      res.json({ success: true, data: updated });
+    } catch (error) {
+      console.error('Error updating site:', error);
+      res.status(500).json({ success: false, message: 'Failed to update site' });
+    }
+  });
+
+  // Get deployment context for an organization
+  app.get("/api/deployment/:orgId", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify user has access to this org
+      if (req.user.orgId !== req.params.orgId) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+
+      let context = await storage.getDeploymentContext(req.params.orgId);
+      
+      // Create default context if it doesn't exist
+      if (!context) {
+        context = await storage.createDeploymentContext(req.params.orgId);
+      }
+
+      res.json({ success: true, data: context });
+    } catch (error) {
+      console.error('Error fetching deployment context:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch deployment context' });
+    }
+  });
+
+  // Update deployment context for an organization
+  app.patch("/api/deployment/:orgId", authMiddleware, async (req: any, res) => {
+    try {
+      // Verify user has access to this org
+      if (req.user.orgId !== req.params.orgId) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+
+      // Ensure context exists
+      let context = await storage.getDeploymentContext(req.params.orgId);
+      if (!context) {
+        context = await storage.createDeploymentContext(req.params.orgId);
+      }
+
+      // Update only provided fields
+      const updates: Partial<Pick<DeploymentContext, 'selectedSiteIds' | 'activeSiteId'>> = {};
+      if (req.body.selectedSiteIds !== undefined) updates.selectedSiteIds = req.body.selectedSiteIds;
+      if (req.body.activeSiteId !== undefined) updates.activeSiteId = req.body.activeSiteId;
+
+      const updated = await storage.updateDeploymentContext(req.params.orgId, updates);
+      res.json({ success: true, data: updated });
+    } catch (error) {
+      console.error('Error updating deployment context:', error);
+      res.status(500).json({ success: false, message: 'Failed to update deployment context' });
     }
   });
 
