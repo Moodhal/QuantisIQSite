@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { Plus, RefreshCw, Trash2, Building2, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -80,6 +81,17 @@ export function SitesTab({ onSetActive, showSetActiveButton = false }: SitesTabP
     },
     onError: () => {
       toast({ title: "Failed to remove site", variant: "destructive" });
+    }
+  });
+
+  const toggleScopeMutation = useMutation({
+    mutationFn: ({ siteId, inScope }: { siteId: string; inScope: boolean }) =>
+      apiRequest('PATCH', `/api/site/${siteId}`, { inDeploymentScope: inScope }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/sites'] });
+    },
+    onError: () => {
+      toast({ title: "Failed to update deployment scope", variant: "destructive" });
     }
   });
 
@@ -291,7 +303,7 @@ export function SitesTab({ onSetActive, showSetActiveButton = false }: SitesTabP
                 <TableHead>Name</TableHead>
                 <TableHead>Address</TableHead>
                 <TableHead>Postcode</TableHead>
-                <TableHead>IMD Decile</TableHead>
+                <TableHead>In Scope</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -302,7 +314,13 @@ export function SitesTab({ onSetActive, showSetActiveButton = false }: SitesTabP
                   <TableCell>{site.name}</TableCell>
                   <TableCell>{site.address || '-'}</TableCell>
                   <TableCell>{site.postcode || '-'}</TableCell>
-                  <TableCell>{site.imdDecile || '-'}</TableCell>
+                  <TableCell>
+                    <Switch
+                      checked={site.inDeploymentScope || false}
+                      onCheckedChange={(checked) => toggleScopeMutation.mutate({ siteId: site.id, inScope: checked })}
+                      data-testid={`switch-scope-${site.odsCode}`}
+                    />
+                  </TableCell>
                   <TableCell>
                     <div className="flex gap-2">
                       {showSetActiveButton && onSetActive && (
