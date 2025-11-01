@@ -47,6 +47,9 @@ export default function PeopleRolesPage() {
   const [editingPerson, setEditingPerson] = useState<any>(null);
   const [isAddCapabilityOpen, setIsAddCapabilityOpen] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState<any>(null);
+  const [isManageSitesOpen, setIsManageSitesOpen] = useState(false);
+  const [personForSites, setPersonForSites] = useState<any>(null);
+  const [selectedSiteIdsForPerson, setSelectedSiteIdsForPerson] = useState<string[]>([]);
   const { toast } = useToast();
 
   const { data: user, isLoading: userLoading } = useQuery<{ user: any }>({
@@ -80,7 +83,7 @@ export default function PeopleRolesPage() {
     enabled: (activeTab === 'matrix' && matrixTab === 'capabilities' && people.length > 0) || isAddCapabilityOpen,
   });
 
-  // Fetch person sites for coverage analysis
+  // Fetch person sites for coverage analysis and people table
   const { data: allPersonSites, isLoading: sitesLoading } = useQuery({
     queryKey: ['/api/people/sites', people.map((p: any) => p.personId)],
     queryFn: async () => {
@@ -96,7 +99,7 @@ export default function PeopleRolesPage() {
       );
       return results;
     },
-    enabled: activeTab === 'matrix' && matrixTab === 'dispositions' && people.length > 0,
+    enabled: activeTab === 'matrix' && people.length > 0,
   });
 
   // Fetch sites from deployment context
@@ -211,6 +214,27 @@ export default function PeopleRolesPage() {
     },
     onError: () => {
       toast({ title: "Failed to delete person", variant: "destructive" });
+    },
+  });
+
+  // Manage sites mutation
+  const manageSitesMutation = useMutation({
+    mutationFn: async ({ personId, siteIds }: { personId: string; siteIds: string[] }) => {
+      return apiRequest('POST', `/api/person/${personId}/sites`, {
+        sites: siteIds.map(siteId => ({
+          siteId,
+          f2fAllowed: true, // Default to true, user can modify later if needed
+        })),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/people/sites'] });
+      setIsManageSitesOpen(false);
+      setPersonForSites(null);
+      toast({ title: "Site assignments updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update site assignments", variant: "destructive" });
     },
   });
 
@@ -337,6 +361,17 @@ export default function PeopleRolesPage() {
     if (confirm("Are you sure you want to delete this person?")) {
       deletePersonMutation.mutate(personId);
     }
+  };
+
+  const handleManageSites = (person: any) => {
+    setPersonForSites(person);
+    
+    // Load current site assignments
+    const personSites = (allPersonSites || []).find((ps: any) => ps.personId === person.personId);
+    const currentSiteIds = (personSites?.sites || []).map((s: any) => s.siteId);
+    setSelectedSiteIdsForPerson(currentSiteIds);
+    
+    setIsManageSitesOpen(true);
   };
 
   const handleAddCapability = (person: any) => {
@@ -740,56 +775,73 @@ export default function PeopleRolesPage() {
                           <TableHead>Role</TableHead>
                           <TableHead>Email</TableHead>
                           <TableHead>Remote Only</TableHead>
+                          <TableHead>Sites</TableHead>
                           <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {people.map((person: any) => (
-                          <TableRow key={person.personId} data-testid={`row-person-${person.personId}`}>
-                            <TableCell className="font-medium">{person.name}</TableCell>
-                            <TableCell>
-                              <Badge variant="secondary">
-                                {ROLE_BY_ID[person.role as keyof typeof ROLE_BY_ID]?.label || person.role}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-muted-foreground">{person.email || '-'}</TableCell>
-                            <TableCell>
-                              {person.worksRemoteOnly ? (
-                                <Badge variant="outline">Remote</Badge>
-                              ) : (
-                                <span className="text-muted-foreground">-</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex items-center justify-end gap-2">
+                        {people.map((person: any) => {
+                          const personSites = (allPersonSites || []).find((ps: any) => ps.personId === person.personId);
+                          const siteCount = personSites?.sites?.length || 0;
+                          
+                          return (
+                            <TableRow key={person.personId} data-testid={`row-person-${person.personId}`}>
+                              <TableCell className="font-medium">{person.name}</TableCell>
+                              <TableCell>
+                                <Badge variant="secondary">
+                                  {ROLE_BY_ID[person.role as keyof typeof ROLE_BY_ID]?.label || person.role}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-muted-foreground">{person.email || '-'}</TableCell>
+                              <TableCell>
+                                {person.worksRemoteOnly ? (
+                                  <Badge variant="outline">Remote</Badge>
+                                ) : (
+                                  <span className="text-muted-foreground">-</span>
+                                )}
+                              </TableCell>
+                              <TableCell>
                                 <Button
                                   variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleAddCapability(person)}
-                                  data-testid={`button-add-capability-${person.personId}`}
+                                  size="sm"
+                                  onClick={() => handleManageSites(person)}
+                                  data-testid={`button-manage-sites-${person.personId}`}
                                 >
-                                  <Plus className="h-4 w-4" />
+                                  <MapPin className="h-4 w-4 mr-1" />
+                                  {siteCount > 0 ? `${siteCount} site${siteCount !== 1 ? 's' : ''}` : 'Assign sites'}
                                 </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleEditPerson(person)}
-                                  data-testid={`button-edit-${person.personId}`}
-                                >
-                                  <Edit2 className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleDeletePerson(person.personId)}
-                                  data-testid={`button-delete-${person.personId}`}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex items-center justify-end gap-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleAddCapability(person)}
+                                    data-testid={`button-add-capability-${person.personId}`}
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleEditPerson(person)}
+                                    data-testid={`button-edit-${person.personId}`}
+                                  >
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleDeletePerson(person.personId)}
+                                    data-testid={`button-delete-${person.personId}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   )}
@@ -1183,6 +1235,73 @@ export default function PeopleRolesPage() {
           onSave={handleSaveCapabilities}
         />
       )}
+
+      {/* Manage Sites Dialog */}
+      <Dialog open={isManageSitesOpen} onOpenChange={setIsManageSitesOpen}>
+        <DialogContent data-testid="dialog-manage-sites">
+          <DialogHeader>
+            <DialogTitle>Assign Sites - {personForSites?.name}</DialogTitle>
+            <DialogDescription>
+              Select which sites this person is assigned to work at
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {sites.length === 0 ? (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  No sites available. Add sites in Practice Profile first.
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <div className="space-y-2">
+                {sites.map((site: any) => (
+                  <div key={site.siteId} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div className="flex-1">
+                      <div className="font-medium">{site.name}</div>
+                      <div className="text-sm text-muted-foreground">{site.odsCode}</div>
+                    </div>
+                    <Switch
+                      checked={selectedSiteIdsForPerson.includes(site.siteId)}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setSelectedSiteIdsForPerson([...selectedSiteIdsForPerson, site.siteId]);
+                        } else {
+                          setSelectedSiteIdsForPerson(selectedSiteIdsForPerson.filter(id => id !== site.siteId));
+                        }
+                      }}
+                      data-testid={`switch-site-${site.siteId}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsManageSitesOpen(false)}
+              data-testid="button-cancel-sites"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (personForSites) {
+                  manageSitesMutation.mutate({
+                    personId: personForSites.personId,
+                    siteIds: selectedSiteIdsForPerson,
+                  });
+                }
+              }}
+              disabled={manageSitesMutation.isPending}
+              data-testid="button-save-sites"
+            >
+              {manageSitesMutation.isPending ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
