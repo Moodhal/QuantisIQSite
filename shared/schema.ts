@@ -77,6 +77,7 @@ export const skillProficiencyEnum = pgEnum("skill_proficiency", ["None", "Basic"
 
 export const orgs = pgTable("orgs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  odsCode: text("ods_code"),
   name: text("name").notNull(),
   type: orgTypeEnum("type").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -96,7 +97,18 @@ export const sites = pgTable("sites", {
   listSize: integer("list_size"),
   imdDecile: integer("imd_decile"),
   isManual: boolean("is_manual").default(false).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  inDeploymentScope: boolean("in_deployment_scope").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const deploymentContexts = pgTable("deployment_contexts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orgId: varchar("org_id").notNull().unique().references(() => orgs.id),
+  selectedSiteIds: text("selected_site_ids").array().notNull().default(sql`ARRAY[]::text[]`),
+  activeSiteId: varchar("active_site_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export const platformUsers = pgTable("platform_users", {
@@ -392,6 +404,7 @@ export const incidents = pgTable("incidents", {
 
 export const insertOrgSchema = createInsertSchema(orgs).omit({ id: true, createdAt: true });
 export const insertSiteSchema = createInsertSchema(sites).omit({ id: true, createdAt: true });
+export const insertDeploymentContextSchema = createInsertSchema(deploymentContexts).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertPlatformUserSchema = createInsertSchema(platformUsers).omit({ 
   id: true, 
   createdAt: true, 
@@ -719,6 +732,7 @@ export const staffCapabilities = pgTable("staff_capabilities", {
 
 export type Org = typeof orgs.$inferSelect;
 export type Site = typeof sites.$inferSelect;
+export type DeploymentContext = typeof deploymentContexts.$inferSelect;
 export type PlatformUser = typeof platformUsers.$inferSelect;
 export type AuthToken = typeof authTokens.$inferSelect;
 export type Programme = typeof programmes.$inferSelect;
