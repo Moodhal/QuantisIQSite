@@ -5,10 +5,11 @@ import {
   type StaffMember, type InsertStaffMember, type StaffSkill, type InsertStaffSkill,
   type StaffResponsibility, type InsertStaffResponsibility, type StaffSkillsCatalog, type StaffResponsibilitiesCatalog,
   type Staff, type InsertStaff, type Capability, type Disposition, type StaffCapability, type InsertStaffCapability,
+  type DeploymentContext,
   users, contactSubmissions, platformUsers, programmes, hazards, vendorEvaluations, sites, orgs, authTokens,
   connectors, dataPoints, baselines, dpias, dtacEvidence, safetyCases, incidents,
   staffMembers, staffSkills, staffResponsibilities, staffSkillsCatalog, staffResponsibilitiesCatalog,
-  staff, capabilities, dispositions, dispositionCapabilities, staffCapabilities
+  staff, capabilities, dispositions, dispositionCapabilities, staffCapabilities, deploymentContexts
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, lt, isNull, inArray } from "drizzle-orm";
@@ -47,6 +48,11 @@ export interface IStorage {
   updateSite(id: string, updates: Partial<Site>): Promise<Site>;
   deleteSiteRelatedData(siteId: string): Promise<void>;
   deleteSite(id: string): Promise<void>;
+  
+  // Deployment Context
+  getDeploymentContext(orgId: string): Promise<DeploymentContext | undefined>;
+  createDeploymentContext(orgId: string): Promise<DeploymentContext>;
+  updateDeploymentContext(orgId: string, updates: Partial<Pick<DeploymentContext, 'selectedSiteIds' | 'activeSiteId'>>): Promise<DeploymentContext>;
   
   // Connectors
   getConnectorsBySite(siteId: string): Promise<Connector[]>;
@@ -198,6 +204,31 @@ export class DbStorage implements IStorage {
 
   async deleteSite(id: string): Promise<void> {
     await db.delete(sites).where(eq(sites.id, id));
+  }
+
+  async getDeploymentContext(orgId: string): Promise<DeploymentContext | undefined> {
+    const result = await db.select().from(deploymentContexts).where(eq(deploymentContexts.orgId, orgId));
+    return result[0];
+  }
+
+  async createDeploymentContext(orgId: string): Promise<DeploymentContext> {
+    const result = await db.insert(deploymentContexts).values({
+      orgId,
+      selectedSiteIds: [],
+      activeSiteId: null
+    }).returning();
+    return result[0];
+  }
+
+  async updateDeploymentContext(orgId: string, updates: Partial<Pick<DeploymentContext, 'selectedSiteIds' | 'activeSiteId'>>): Promise<DeploymentContext> {
+    const result = await db.update(deploymentContexts)
+      .set({
+        ...updates,
+        updatedAt: new Date()
+      })
+      .where(eq(deploymentContexts.orgId, orgId))
+      .returning();
+    return result[0];
   }
 
   async getConnectorsBySite(siteId: string): Promise<Connector[]> {
