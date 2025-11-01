@@ -23,7 +23,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ROLES, HATS, LEVELS, SPECIAL_STATUS, HAT_BY_ID, ROLE_BY_ID } from "@shared/catalogues";
+import { ROLES, HATS, LEVELS, SPECIAL_STATUS, HAT_BY_ID, ROLE_BY_ID, type RoleId } from "@shared/catalogues";
+import { CapabilitySelectionDialog, type SelectedCapability } from "@/components/CapabilitySelectionDialog";
 
 // Form schemas
 const personFormSchema = z.object({
@@ -33,16 +34,7 @@ const personFormSchema = z.object({
   worksRemoteOnly: z.boolean().default(false),
 });
 
-const capabilityFormSchema = z.object({
-  hat: z.string().min(1, "Capability is required"),
-  level: z.enum(["L0", "L1", "L2"]),
-  specialStatus: z.string().default("None"),
-  supervisor: z.string().optional().nullable(),
-  notes: z.string().optional().nullable(),
-});
-
 type PersonFormValues = z.infer<typeof personFormSchema>;
-type CapabilityFormValues = z.infer<typeof capabilityFormSchema>;
 
 export default function PeopleRolesPage() {
   const [, setLocation] = useLocation();
@@ -69,7 +61,7 @@ export default function PeopleRolesPage() {
 
   const people = (peopleData || []) as any[];
 
-  // Fetch capabilities for all people when viewing capabilities matrix
+  // Fetch capabilities for all people when viewing capabilities matrix OR when dialog is open
   const { data: allCapabilities, isLoading: capabilitiesLoading } = useQuery({
     queryKey: ['/api/people/capabilities', people.map((p: any) => p.personId)],
     queryFn: async () => {
@@ -85,7 +77,7 @@ export default function PeopleRolesPage() {
       );
       return results;
     },
-    enabled: activeTab === 'matrix' && matrixTab === 'capabilities' && people.length > 0,
+    enabled: (activeTab === 'matrix' && matrixTab === 'capabilities' && people.length > 0) || isAddCapabilityOpen,
   });
 
   // Fetch person sites for coverage analysis
@@ -183,18 +175,6 @@ export default function PeopleRolesPage() {
     },
   });
 
-  // Capability form
-  const capabilityForm = useForm<CapabilityFormValues>({
-    resolver: zodResolver(capabilityFormSchema),
-    defaultValues: {
-      hat: "",
-      level: "L0",
-      specialStatus: "None",
-      supervisor: "",
-      notes: "",
-    },
-  });
-
   // Create/Update person mutation
   const savePersonMutation = useMutation({
     mutationFn: async (data: PersonFormValues) => {
@@ -234,21 +214,95 @@ export default function PeopleRolesPage() {
     },
   });
 
-  // Add capability mutation
-  const addCapabilityMutation = useMutation({
-    mutationFn: async ({ personId, data }: { personId: string; data: CapabilityFormValues }) => {
-      return apiRequest('POST', `/api/person/${personId}/capabilities`, data);
+  // Sync capabilities mutation (handles add, update, delete)
+  const syncCapabilitiesMutation = useMutation({
+    mutationFn: async ({ personId, capabilities, existingCaps }: { personId: string; capabilities: SelectedCapability[]; existingCaps: SelectedCapability[] }) => {
+      // Build maps for efficient lookup
+      const existingMap = new Map(existingCaps.map(c => [c.hatId, c]));
+      const newMap = new Map(capabilities.map(c => [c.hatId, c]));
+      
+      // Find capabilities to add (in new, not in existing)
+      const toAdd = capabilities.filter(cap => !existingMap.has(cap.hatId));
+      
+      // Find capabilities to update (in both, but level changed)
+      const toUpdate = capabilities.filter(cap => {
+        const existing = existingMap.get(cap.hatId);
+        return existing && existing.level !== cap.level;
+      });
+      
+      // Find capabilities to remove (in existing, not in new)
+      const toRemove = existingCaps.filter(cap => !newMap.has(cap.hatId));
+      
+      // Fetch full capability details for updates and deletes (need capId)
+      let existingCapDetails: any[] = [];
+      if (toUpdate.length > 0 || toRemove.length > 0) {
+        const response = await fetch(`/api/person/${personId}/capabilities`, {
+          credentials: 'include',
+        });
+        if (response.ok) {
+          existingCapDetails = await response.json();
+        }
+      }
+      
+      // Execute operations in parallel
+      const operations = [
+        // Add new capabilities
+        ...toAdd.map(cap =>
+          apiRequest('POST', `/api/person/${personId}/capabilities`, {
+            hat: cap.hatId,
+            level: cap.level,
+            specialStatus: 'None',
+            supervisor: null,
+            notes: null,
+          })
+        ),
+        // Update existing capabilities (PATCH to update level)
+        ...toUpdate.map(cap => {
+          const detail = existingCapDetails.find((d: any) => d.hat === cap.hatId);
+          if (!detail) return Promise.resolve();
+          return apiRequest('PATCH', `/api/capability/${detail.capId}`, {
+            level: cap.level,
+            specialStatus: detail.specialStatus,
+            supervisor: detail.supervisor,
+            notes: detail.notes,
+          });
+        }),
+        // Remove deselected capabilities
+        ...toRemove.map(cap => {
+          const detail = existingCapDetails.find((d: any) => d.hat === cap.hatId);
+          if (!detail) return Promise.resolve();
+          return apiRequest('DELETE', `/api/capability/${detail.capId}`, {});
+        }),
+      ];
+      
+      await Promise.all(operations);
+      
+      return {
+        added: toAdd.length,
+        updated: toUpdate.length,
+        removed: toRemove.length,
+        total: capabilities.length,
+      };
     },
-    onSuccess: () => {
+    onSuccess: (result, _) => {
       queryClient.invalidateQueries({ queryKey: ['/api/people'] });
       queryClient.invalidateQueries({ queryKey: ['/api/people/capabilities'] });
       setIsAddCapabilityOpen(false);
       setSelectedPerson(null);
-      capabilityForm.reset();
-      toast({ title: "Capability added" });
+      
+      const messages = [];
+      if (result.added > 0) messages.push(`${result.added} added`);
+      if (result.updated > 0) messages.push(`${result.updated} updated`);
+      if (result.removed > 0) messages.push(`${result.removed} removed`);
+      
+      toast({ 
+        title: messages.length > 0 
+          ? `Capabilities: ${messages.join(', ')} (${result.total} total)` 
+          : "No changes made"
+      });
     },
     onError: () => {
-      toast({ title: "Failed to add capability", variant: "destructive" });
+      toast({ title: "Failed to sync capabilities", variant: "destructive" });
     },
   });
 
@@ -287,13 +341,6 @@ export default function PeopleRolesPage() {
 
   const handleAddCapability = (person: any) => {
     setSelectedPerson(person);
-    capabilityForm.reset({
-      hat: "",
-      level: "L0",
-      specialStatus: "None",
-      supervisor: "",
-      notes: "",
-    });
     setIsAddCapabilityOpen(true);
   };
 
@@ -301,13 +348,29 @@ export default function PeopleRolesPage() {
     savePersonMutation.mutate(data);
   };
 
-  const onSubmitCapability = (data: CapabilityFormValues) => {
+  const handleSaveCapabilities = (capabilities: SelectedCapability[]) => {
     if (selectedPerson) {
-      addCapabilityMutation.mutate({
+      const existingCaps = getExistingCapabilities();
+      syncCapabilitiesMutation.mutate({
         personId: selectedPerson.personId,
-        data,
+        capabilities,
+        existingCaps,
       });
     }
+  };
+
+  // Get existing capabilities for selected person
+  const getExistingCapabilities = (): SelectedCapability[] => {
+    if (!selectedPerson || !allCapabilities) return [];
+    
+    const capabilities = allCapabilities as Array<{ personId: string; capabilities: any[] }>;
+    const personCaps = capabilities.find((pc: any) => pc.personId === selectedPerson.personId);
+    if (!personCaps?.capabilities || !Array.isArray(personCaps.capabilities)) return [];
+    
+    return personCaps.capabilities.map((cap: any) => ({
+      hatId: cap.hat,
+      level: cap.level,
+    }));
   };
 
   if (userLoading) return null;
@@ -361,7 +424,7 @@ export default function PeopleRolesPage() {
     .sort((a: any, b: any) => b.fte - a.fte)
     .slice(0, 8);
 
-  // Group hats by category
+  // Group hats by category for matrix display
   const hatsByCategory = HATS.reduce((acc, hat) => {
     if (!acc[hat.category]) {
       acc[hat.category] = [];
@@ -1110,142 +1173,16 @@ export default function PeopleRolesPage() {
       </Dialog>
 
       {/* Add Capability Dialog */}
-      <Dialog open={isAddCapabilityOpen} onOpenChange={setIsAddCapabilityOpen}>
-        <DialogContent data-testid="dialog-capability-form">
-          <DialogHeader>
-            <DialogTitle>Add Capability</DialogTitle>
-            <DialogDescription>
-              Add a capability to {selectedPerson?.name}
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...capabilityForm}>
-            <form onSubmit={capabilityForm.handleSubmit(onSubmitCapability)} className="space-y-4">
-              <FormField
-                control={capabilityForm.control}
-                name="hat"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Capability</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-hat">
-                          <SelectValue placeholder="Select a capability" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {Object.entries(hatsByCategory).map(([category, hats]) => (
-                          <div key={category}>
-                            <div className="px-2 py-1.5 text-sm font-semibold text-muted-foreground">
-                              {category}
-                            </div>
-                            {hats.map((hat) => (
-                              <SelectItem key={hat.id} value={hat.id}>
-                                {hat.label}
-                              </SelectItem>
-                            ))}
-                          </div>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={capabilityForm.control}
-                name="level"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Level</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-level">
-                          <SelectValue placeholder="Select a level" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {LEVELS.map((level) => (
-                          <SelectItem key={level.id} value={level.id}>
-                            {level.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={capabilityForm.control}
-                name="specialStatus"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Special Status</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-special-status">
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {SPECIAL_STATUS.map((status) => (
-                          <SelectItem key={status.id} value={status.id}>
-                            {status.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={capabilityForm.control}
-                name="supervisor"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Supervisor (optional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Supervisor name" {...field} value={field.value || ''} data-testid="input-supervisor" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={capabilityForm.control}
-                name="notes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Notes (optional)</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Additional notes" {...field} value={field.value || ''} data-testid="input-notes" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => setIsAddCapabilityOpen(false)}
-                  data-testid="button-cancel-capability"
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  type="submit" 
-                  disabled={addCapabilityMutation.isPending}
-                  data-testid="button-save-capability"
-                >
-                  {addCapabilityMutation.isPending ? 'Adding...' : 'Add Capability'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      {selectedPerson && (
+        <CapabilitySelectionDialog
+          open={isAddCapabilityOpen}
+          onOpenChange={setIsAddCapabilityOpen}
+          personName={selectedPerson.name}
+          personRole={selectedPerson.role as RoleId}
+          selectedCapabilities={getExistingCapabilities()}
+          onSave={handleSaveCapabilities}
+        />
+      )}
     </AppShell>
   );
 }

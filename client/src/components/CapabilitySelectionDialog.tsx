@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -55,6 +55,15 @@ export function CapabilitySelectionDialog({
   const [workingSelection, setWorkingSelection] = useState<Map<HatId, LevelId>>(
     new Map(selectedCapabilities.map(sc => [sc.hatId, sc.level]))
   );
+
+  // Reset working selection when dialog opens or selected capabilities change
+  useEffect(() => {
+    if (open) {
+      setWorkingSelection(new Map(selectedCapabilities.map(sc => [sc.hatId, sc.level])));
+      setSearchQuery("");
+      setShowAll(false);
+    }
+  }, [open, selectedCapabilities]);
 
   // Get recommended capabilities for this role
   const recommendedCaps = useMemo(
