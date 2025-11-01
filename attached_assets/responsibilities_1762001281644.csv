@@ -1,0 +1,85 @@
+code,label,singleOwnerOnly
+triage_lead,Triage Lead,False
+triage_clin,Triage Clinician,False
+triage_admin,Triage Admin,False
+remote_consults,Remote Consults Owner,False
+f2f_consults,Face‑to‑Face Clinics Owner,False
+home_visits,Home Visits Owner,False
+scope_minor_illness,Minor Illness (complex) Lead,False
+scope_paeds,Paediatrics Lead,False
+scope_womens,Women’s Health Lead,False
+scope_mens,Men’s Health Lead,False
+scope_msk,MSK / FCP Lead,False
+scope_mh,Primary‑care Mental Health Lead,False
+scope_derm,Dermatology Lead,False
+scope_minor_procs,Minor Procedures Lead,False
+joint_inj,Joint Injections Lead,False
+skin_surgery,Skin Surgery / Excision Lead,False
+scope_wound,Wound Care Lead,False
+scope_contraception,Contraception Lead,False
+scope_larc,LARC (implant/IUS/IUD) Lead,False
+scope_smears,Cervical Screening Lead,False
+scope_immunisations,Immunisations Lead,False
+scope_travel,Travel Health Lead,False
+scope_resp,Respiratory (Asthma/COPD) Lead,False
+scope_diabetes,Diabetes Lead,False
+scope_cvmet,Cardio‑metabolic (HTN/Lipids) Lead,False
+scope_anticoag,Anticoagulation Lead,False
+scope_ld,Learning Disability Health Checks Lead,False
+scope_frailty,Frailty / Care Homes Lead,False
+scope_palliative,Palliative / EOL Lead,False
+scope_nhs_healthcheck,NHS Health Checks Lead,False
+results_reviewer,Results Reviewer (pathology),False
+results_safetynet,Results Safety‑Net (abnormals),False
+doc_signoff,Document Sign‑off,False
+meds_mgmt,Medicines Management (formulary/queries),False
+ref_auth,Referrals Authoriser (2WW/IFR/e‑RS),False
+ref_admin,Referrals Coordinator (admin),False
+fit_notes,Fit Notes Owner,False
+ltc_recall_owner,LTC Recall Protocol Owner,False
+coding_auth,Clinical Coding Authority,False
+lead_clinical,Clinical Lead (Practice),False
+lead_medical_dir,Medical Director (Practice/PCN),False
+lead_qof,QOF Lead,False
+lead_cancer,Cancer Lead / 2WW Lead,False
+lead_screen_cervical,Screening Lead – Cervical,False
+lead_screen_bowel,Screening Lead – Bowel,False
+lead_screen_breast,Screening Lead – Breast,False
+lead_ltc_resp,LTC Lead – Respiratory,False
+lead_ltc_diab,LTC Lead – Diabetes,False
+lead_ltc_cvd,LTC Lead – CVD,False
+lead_ltc_ckd,LTC Lead – CKD,False
+lead_ltc_rheum,LTC Lead – Rheumatology,False
+lead_palliative,Palliative / EOL Lead,False
+lead_sg_adults,Safeguarding Lead (Adults),False
+lead_sg_children,Safeguarding Lead (Children),False
+safeguarding_deputy,Safeguarding Deputy,False
+lead_sea,Significant Events / Incidents Lead,False
+lead_ipc,Infection Prevention & Control (IPC) Lead,False
+lead_research,Research Lead,False
+lead_training,Training & Supervision Lead,False
+lead_digital_data,Digital & Data Lead (Practice/PCN),False
+lead_website,Website / Patient Comms Lead,False
+lead_business_cont,Business Continuity Lead,False
+lead_complaints,Complaints Manager/Lead,False
+lead_edi,"Equality, Diversity & Inclusion (EDI) Lead",False
+cqc_registered_manager,CQC Registered Manager,True
+caldicott_guardian,Caldicott Guardian,True
+data_protection_officer,Data Protection Officer (DPO),True
+freedom_to_speak_up_guardian,Freedom to Speak Up Guardian,True
+clinical_safety_officer,Clinical Safety Officer (DCB0129/0160),True
+teamlead_reception,Reception Team Lead,False
+teamlead_call,Call‑Centre Team Lead,False
+teamlead_workflow,Workflow Team Lead,False
+teamlead_recall,Recall Team Lead,False
+teamlead_referrals,Referrals Team Lead,False
+teamlead_registration,Registration Team Lead,False
+teamlead_rota,Rota Lead,False
+sys_emis_admin,EMIS/S1 Local Administrator,False
+sys_ers_admin,eRS Administrator,False
+sys_oc_admin,Online Consultation System Administrator,False
+sys_telephony_admin,Telephony Administrator,False
+sys_nhsmail_owner,NHSmail Shared Mailbox Owner,False
+sys_website_cms,Website CMS Editor/Admin,False
+digital_inclusion_lead,Digital Inclusion Lead,False
+ppg_liaison_lead,PPG Liaison Lead,False

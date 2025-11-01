@@ -1,0 +1,51 @@
+code,label,category
+gp_partner,Partner GP,Clinical
+gp_salaried,Salaried GP,Clinical
+gp_locum,Locum GP,Clinical
+staff_grade_doctor,Staff‑Grade Doctor,Clinical
+gp_registrar,GP Registrar (ST1–3),Clinical
+fy2,Foundation Doctor (FY2),Clinical
+anp,Advanced Nurse Practitioner (ANP),Clinical
+nurse_practitioner,Nurse Practitioner,Clinical
+practice_nurse,Practice Nurse,Clinical
+dsn,Diabetes Specialist Nurse,Clinical
+resp_nurse,Respiratory Nurse (Asthma/COPD),Clinical
+ltc_nurse,Long‑Term Conditions Nurse,Clinical
+sexual_health_nurse,Sexual Health Nurse,Clinical
+treatment_room_nurse,Treatment Room Nurse,Clinical
+paramedic_uc,Paramedic Practitioner (Urgent Care),AHP
+physician_associate,Physician Associate,Clinical
+clinical_pharmacist,Clinical Pharmacist,Clinical
+pharmacy_technician,Pharmacy Technician,Clinical
+fcp_physio,First Contact Practitioner (MSK),AHP
+dietitian,Dietitian,AHP
+occupational_therapist,Occupational Therapist,AHP
+podiatrist,Podiatrist,AHP
+mh_practitioner,Mental Health Practitioner,AHP
+counsellor_cbt_iapt,Counsellor / CBT / IAPT,AHP
+social_prescriber,Social Prescriber / Link Worker,AHP
+care_coordinator,Care Coordinator,AHP
+health_coach,Health Coach,AHP
+hca,Health Care Assistant (HCA),Clinical
+phlebotomist,Phlebotomist,Clinical
+vaccinator,Vaccinator,Clinical
+community_midwife,Community Midwife (attached),Clinical
+health_visitor,Health Visitor (attached),Clinical
+receptionist,Receptionist,Admin
+call_handler,Call Handler,Admin
+care_navigator,Care Navigator,Admin
+workflow_admin,Workflow Admin (Documents),Admin
+results_admin,Results Admin (Pathology),Admin
+referrals_coordinator,Referrals Coordinator,Admin
+recall_admin,Recall Admin,Admin
+registration_admin,Registration Admin,Admin
+summariser_coder,Summariser / Coder,Admin
+medical_pa,Medical Secretary / PA,Admin
+rota_coordinator,Rota Coordinator,Admin
+practice_manager,Practice Manager,Leadership
+asst_practice_manager,Assistant Practice Manager,Leadership
+operations_lead,Operations Lead / Director,Leadership
+business_manager,Business / Finance Manager,Leadership
+data_reporting_lead,Data & Reporting Lead,Leadership
+it_digital_lead,IT / Digital Lead (Practice),Leadership
+pcn_manager,PCN Manager / Programme Manager,Leadership

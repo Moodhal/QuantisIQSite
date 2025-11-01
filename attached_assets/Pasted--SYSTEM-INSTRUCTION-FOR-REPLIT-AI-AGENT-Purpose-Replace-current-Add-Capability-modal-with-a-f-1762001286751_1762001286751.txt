@@ -1,0 +1,43 @@
+// SYSTEM INSTRUCTION FOR REPLIT AI AGENT
+// Purpose: Replace current Add Capability modal with a full-screen multi-select UI,
+// seeded from uploaded exhaustive catalogue JSON.
+
+The following files have been uploaded:
+- /data/catalogue_master.json (contains roles, responsibilities, capabilities, dispositions)
+- /data/roles.csv, /data/responsibilities.csv, /data/capabilities.csv, /data/dispositions.csv
+
+Your task is to:
+1️⃣  Read and parse catalogue_master.json to populate the application-level catalogues (Roles, Hats, Capabilities, Dispositions).
+2️⃣  Replace the current “Add Capability” modal (in `components/AddCapabilityModal.tsx` or equivalent) with a **large, full-screen drawer** or **dialog** that:
+     - Displays all capabilities as **clickable buttons / chips** rather than dropdowns.
+     - Each chip toggles selected/unselected state.
+     - Each chip has a small inline dropdown or hover menu to select the **Level (L0, L1, L2)**.
+     - Selected chips visually change colour according to L-level (e.g. grey = L0, blue = L1, green = L2).
+     - Group capabilities by their top-level `category` (e.g. “Admin / Navigation”, “GP – General”, “Clinical Pharmacist”, “Practice Nurse”, etc.) inside accordions.
+     - Provide a **Search bar** at the top for quick filtering.
+     - Default view should show only the 10 most common/suggested for the person’s current role; include a button **“Show all capabilities”** to expand the full list.
+     - Preserve existing fields (Special Status, Supervisor, Notes) in a right-hand column or lower panel.
+3️⃣  Replace the old capability source with data from the parsed JSON instead of the hard-coded `HATS` array.
+4️⃣  Keep the same `addCapability()` behaviour (saves capability + level + status to the backend), but now using the button selection model.
+
+Use shadcn/ui + Tailwind for layout.  
+Example structure:
+<Dialog open={open} onOpenChange={setOpen} className="w-[90vw] h-[85vh] overflow-y-auto">
+  <div className="grid grid-cols-3 gap-4 p-4">
+     <CapabilitySection title="Admin / Navigation">
+        <CapabilityChip name="Call Handling" level={L1} />
+        ...
+     </CapabilitySection>
+  </div>
+</Dialog>
+
+Ensure each chip component supports props:
+- label
+- code
+- level
+- onLevelChange
+- selected
+- onSelectChange
+
+Finally, render grouped capabilities dynamically from the JSON so future updates only require uploading new catalogue files.
+
