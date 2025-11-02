@@ -977,13 +977,13 @@ export default function PeopleRolesPage() {
                     <div className="space-y-6">
                       {sites
                         .filter((site: any) => 
-                          selectedSiteIds?.includes(site.siteId) || site.inDeploymentScope
+                          selectedSiteIds?.includes(site.id) || site.inDeploymentScope
                         )
                         .map((site: any) => {
                           // Get people assigned to this site
                           const sitePersonnel = (allPersonSites || [])
                             .filter((ps: any) =>
-                              ps.sites.some((s: any) => s.siteId === site.siteId)
+                              ps.sites.some((s: any) => s.siteId === site.id)
                             )
                             .map((ps: any) => {
                               const person = people.find((p: any) => p.personId === ps.personId);
