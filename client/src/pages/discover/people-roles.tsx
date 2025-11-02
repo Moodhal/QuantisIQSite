@@ -105,7 +105,7 @@ export default function PeopleRolesPage() {
   // Fetch sites from deployment context
   const { data: sitesData } = useQuery({
     queryKey: ['/api/org', user?.user?.orgId, 'sites'],
-    enabled: !!user?.user?.orgId && activeTab === 'matrix' && matrixTab === 'dispositions',
+    enabled: !!user?.user?.orgId && ((activeTab === 'matrix' && matrixTab === 'dispositions') || isManageSitesOpen),
   });
 
   const sites = (sitesData?.data || []) as any[];
@@ -1256,21 +1256,21 @@ export default function PeopleRolesPage() {
             ) : (
               <div className="space-y-2">
                 {sites.map((site: any) => (
-                  <div key={site.siteId} className="flex items-center justify-between p-3 border rounded-lg">
+                  <div key={site.id} className="flex items-center justify-between p-3 border rounded-lg">
                     <div className="flex-1">
                       <div className="font-medium">{site.name}</div>
                       <div className="text-sm text-muted-foreground">{site.odsCode}</div>
                     </div>
                     <Switch
-                      checked={selectedSiteIdsForPerson.includes(site.siteId)}
+                      checked={selectedSiteIdsForPerson.includes(site.id)}
                       onCheckedChange={(checked) => {
                         if (checked) {
-                          setSelectedSiteIdsForPerson([...selectedSiteIdsForPerson, site.siteId]);
+                          setSelectedSiteIdsForPerson([...selectedSiteIdsForPerson, site.id]);
                         } else {
-                          setSelectedSiteIdsForPerson(selectedSiteIdsForPerson.filter(id => id !== site.siteId));
+                          setSelectedSiteIdsForPerson(selectedSiteIdsForPerson.filter(id => id !== site.id));
                         }
                       }}
-                      data-testid={`switch-site-${site.siteId}`}
+                      data-testid={`switch-site-${site.id}`}
                     />
                   </div>
                 ))}
