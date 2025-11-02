@@ -6,3 +6,4 @@ vite.config.ts.*
 *.tar.gzattached_assets/
 *.csv
 data/*.csv
+data/**/*.csv
